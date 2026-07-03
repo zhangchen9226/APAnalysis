@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- macOS 沙盒：必需，且开启后需声明文件/网络等权限 -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- 用户主动选择的文件（NSOpenPanel/NSSavePanel/拖拽）读写权限 -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<!-- DeepSeek API 调用需要网络客户端权限 -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+
+	<!-- iCloud / CloudKit：用于跨设备同步 SwiftData 中的文本类错题数据 -->
+	<key>com.apple.developer.icloud-services</key>
+	<array>
+		<string>CloudKit</string>
+	</array>
+	<key>com.apple.developer.icloud-container-identifiers</key>
+	<array>
+		<string>iCloud.com.zhangchen.apanalysis</string>
+	</array>
+</dict>
+</plist>

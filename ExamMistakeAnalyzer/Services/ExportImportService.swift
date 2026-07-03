@@ -1,0 +1,180 @@
+import Foundation
+import SwiftData
+
+/// 错题记录的可序列化形式（DTO）。imageData 以 base64 字符串导出，方便整包迁移。
+struct QuestionDTO: Codable {
+    var id: UUID
+    var createdAt: Date
+    var updatedAt: Date
+    var imageBase64: String?
+    var ocrRawText: String
+    var questionStem: String
+    var optionA: String
+    var optionB: String
+    var optionC: String
+    var optionD: String
+    var optionE: String?
+    var correctAnswer: String
+    var userAnswer: String
+    var userReason: String
+    var questionType: String
+    var difficulty: Int
+    var tags: [String]
+    var aiAnalysis: String
+    var errorType: String
+    var thinkingBug: String
+    var knowledgePoint: String
+    var whyCorrectAnswerIsRight: String
+    var whyUserAnswerIsWrong: String
+    var improvementSuggestion: String
+    var similarTrap: String
+    var nextPracticeAdvice: String
+    var solutionWalkthrough: String?
+    var optionAnalysis: String?
+    var examTip: String?
+    var reviewCount: Int
+    var lastReviewedAt: Date?
+    var nextReviewAt: Date?
+    var masteryStatus: String
+
+    init(_ r: QuestionRecord) {
+        id = r.id
+        createdAt = r.createdAt
+        updatedAt = r.updatedAt
+        // 导出时把本地图片字节也带上（base64），方便迁移到其它设备
+        imageBase64 = r.loadImageData()?.base64EncodedString()
+        ocrRawText = r.ocrRawText
+        questionStem = r.questionStem
+        optionA = r.optionA
+        optionB = r.optionB
+        optionC = r.optionC
+        optionD = r.optionD
+        optionE = r.optionE
+        correctAnswer = r.correctAnswer
+        userAnswer = r.userAnswer
+        userReason = r.userReason
+        questionType = r.questionType
+        difficulty = r.difficulty
+        tags = r.tags
+        aiAnalysis = r.aiAnalysis
+        errorType = r.errorType
+        thinkingBug = r.thinkingBug
+        knowledgePoint = r.knowledgePoint
+        whyCorrectAnswerIsRight = r.whyCorrectAnswerIsRight
+        whyUserAnswerIsWrong = r.whyUserAnswerIsWrong
+        improvementSuggestion = r.improvementSuggestion
+        similarTrap = r.similarTrap
+        nextPracticeAdvice = r.nextPracticeAdvice
+        solutionWalkthrough = r.solutionWalkthrough
+        optionAnalysis = r.optionAnalysis
+        examTip = r.examTip
+        reviewCount = r.reviewCount
+        lastReviewedAt = r.lastReviewedAt
+        nextReviewAt = r.nextReviewAt
+        masteryStatus = r.masteryStatus
+    }
+
+    func toModel() -> QuestionRecord {
+        // 导入时把 base64 图片落盘成本地文件，记录文件名到模型
+        var fileName: String? = nil
+        if let b64 = imageBase64, let data = Data(base64Encoded: b64) {
+            fileName = ImageFileStorage.shared.save(data: data)
+        }
+        return QuestionRecord(
+            id: id,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            imageFileName: fileName,
+            ocrRawText: ocrRawText,
+            questionStem: questionStem,
+            optionA: optionA, optionB: optionB, optionC: optionC, optionD: optionD, optionE: optionE,
+            correctAnswer: correctAnswer, userAnswer: userAnswer, userReason: userReason,
+            questionType: questionType, difficulty: difficulty, tags: tags,
+            aiAnalysis: aiAnalysis, errorType: errorType, thinkingBug: thinkingBug,
+            knowledgePoint: knowledgePoint, whyCorrectAnswerIsRight: whyCorrectAnswerIsRight,
+            whyUserAnswerIsWrong: whyUserAnswerIsWrong, improvementSuggestion: improvementSuggestion,
+            similarTrap: similarTrap, nextPracticeAdvice: nextPracticeAdvice,
+            solutionWalkthrough: solutionWalkthrough ?? "", optionAnalysis: optionAnalysis ?? "", examTip: examTip ?? "",
+            reviewCount: reviewCount, lastReviewedAt: lastReviewedAt,
+            nextReviewAt: nextReviewAt, masteryStatus: masteryStatus
+        )
+    }
+}
+
+enum ExportImportError: LocalizedError {
+    case encodeFailed
+    case decodeFailed(String)
+    case writeFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .encodeFailed: return "导出失败：无法编码数据"
+        case .decodeFailed(let m): return "导入失败：\(m)"
+        case .writeFailed(let m): return "写入文件失败：\(m)"
+        }
+    }
+}
+
+/// 负责把错题导出为 JSON 文件 / 从 JSON 文件导入。
+@MainActor
+final class ExportImportService {
+    let storage: StorageService
+
+    init(storage: StorageService) {
+        self.storage = storage
+    }
+
+    /// 导出全部错题为 JSON，返回临时文件 URL（供分享 sheet 使用）
+    func exportToFile() throws -> URL {
+        let dtos = storage.fetchAll().map(QuestionDTO.init)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(dtos) else {
+            throw ExportImportError.encodeFailed
+        }
+        let filename = "错题导出_\(Self.timestamp()).json"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            throw ExportImportError.writeFailed(error.localizedDescription)
+        }
+        return url
+    }
+
+    /// 从 JSON 文件导入。重复 id 跳过，返回新增条数。
+    @discardableResult
+    func importFromFile(_ url: URL) throws -> Int {
+        let needsAccess = url.startAccessingSecurityScopedResource()
+        defer { if needsAccess { url.stopAccessingSecurityScopedResource() } }
+
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            throw ExportImportError.decodeFailed(error.localizedDescription)
+        }
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let dtos = try? decoder.decode([QuestionDTO].self, from: data) else {
+            throw ExportImportError.decodeFailed("JSON 格式不正确")
+        }
+
+        let existingIDs = Set(storage.fetchAll().map(\.id))
+        var added = 0
+        for dto in dtos where !existingIDs.contains(dto.id) {
+            storage.context.insert(dto.toModel())
+            added += 1
+        }
+        storage.save()
+        return added
+    }
+
+    private static func timestamp() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd_HHmmss"
+        return f.string(from: .now)
+    }
+}

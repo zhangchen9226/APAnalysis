@@ -1,0 +1,229 @@
+import SwiftUI
+import SwiftData
+
+struct SettingsView: View {
+    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var settings: AppSettings
+    @StateObject private var vm = SettingsViewModel()
+
+    @State private var showAPIKey = false
+    @State private var showImporter = false
+    @State private var showClearConfirm = false
+    @State private var showAbout = false
+
+    private var storage: StorageService { StorageService(context: modelContext) }
+    private var exporter: ExportImportService { ExportImportService(storage: storage) }
+
+    @StateObject private var sync = CloudSyncStatus.shared
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                syncSection
+                apiSection
+                dataSection
+                aboutSection
+            }
+            .navigationTitle("设置")
+            #if os(iOS)
+            .sheet(isPresented: $vm.showShareSheet) {
+                if let url = vm.exportedFileURL {
+                    ShareSheet(items: [url])
+                }
+            }
+            .sheet(isPresented: $showImporter) {
+                JSONDocumentPicker { url in
+                    vm.importData(from: url, using: exporter)
+                }
+            }
+            #endif
+            .sheet(isPresented: $showAbout) { AboutView() }
+            #if os(macOS)
+            .onReceive(NotificationCenter.default.publisher(for: .appCommandImportJSON)) { notif in
+                if let url = notif.object as? URL {
+                    vm.importData(from: url, using: exporter)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .appCommandExportJSON)) { _ in
+                exportOnMac()
+            }
+            #endif
+            .confirmationDialog("确定清空全部本地错题数据？此操作不可恢复。",
+                                isPresented: $showClearConfirm, titleVisibility: .visible) {
+                Button("清空全部", role: .destructive) { vm.clearAll(using: storage) }
+            }
+            .alert("提示", isPresented: Binding(
+                get: { vm.infoMessage != nil },
+                set: { if !$0 { vm.infoMessage = nil } }
+            )) {
+                Button("好的") { vm.infoMessage = nil }
+            } message: { Text(vm.infoMessage ?? "") }
+            .alert("出错了", isPresented: Binding(
+                get: { vm.errorMessage != nil },
+                set: { if !$0 { vm.errorMessage = nil } }
+            )) {
+                Button("好的") { vm.errorMessage = nil }
+            } message: { Text(vm.errorMessage ?? "") }
+        }
+    }
+
+    // MARK: - iCloud 同步状态
+    private var syncSection: some View {
+        Section {
+            HStack(spacing: 10) {
+                Image(systemName: sync.mode == .cloud ? "checkmark.icloud.fill" : "exclamationmark.icloud")
+                    .foregroundStyle(sync.mode == .cloud ? .green : .orange)
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sync.mode.rawValue).font(.subheadline.weight(.semibold))
+                    if !sync.containerID.isEmpty {
+                        Text("容器：\(sync.containerID)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let err = sync.lastError {
+                Text(err).font(.caption).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } header: {
+            Text("iCloud 同步")
+        } footer: {
+            if sync.mode == .cloud {
+                Text("文本类错题数据会自动通过 iCloud Private Database 跨设备同步。\n首次同步可能需要几十秒；图片只保存在各自设备本地。")
+                    .foregroundStyle(.secondary)
+            } else if sync.mode == .localFallback {
+                Text("CloudKit 容器初始化失败，当前为本地存储，跨设备不同步。\n请检查：①Xcode → Signing & Capabilities 已添加 iCloud → CloudKit 并勾选容器；②设备登录了 iCloud；③同一开发者账号下两端 Bundle ID 一致。")
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    // MARK: - DeepSeek 配置
+    private var apiSection: some View {
+        Section {
+            HStack {
+                if showAPIKey {
+                    TextField("sk-...", text: $settings.apiKey)
+                        .plainTextInput()
+                } else {
+                    SecureField("sk-...", text: $settings.apiKey)
+                }
+                Button {
+                    showAPIKey.toggle()
+                } label: {
+                    Image(systemName: showAPIKey ? "eye.slash" : "eye")
+                }
+                .buttonStyle(.plain)
+            }
+            TextField("模型名称", text: $settings.modelName)
+                .plainTextInput()
+            TextField("接口地址", text: $settings.baseURL)
+                .plainTextInput()
+                .font(.caption)
+        } header: {
+            Text("DeepSeek 配置")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(settings.hasAPIKey
+                     ? "API Key 已安全保存在系统钥匙串中。"
+                     : "请填写 DeepSeek API Key 以启用 AI 分析。Key 仅保存在本机钥匙串，不会上传。")
+                .foregroundStyle(settings.hasAPIKey ? .green : .secondary)
+                Text("「智能识别」由本地 Vision 把图片转成文字，再用上面的分析模型（DeepSeek 纯文本即可）整理拆分题干与选项——DeepSeek 不支持直接读图，但整理文字没问题。")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - 数据管理
+    private var dataSection: some View {
+        Section("数据管理") {
+            Button {
+                #if os(macOS)
+                exportOnMac()
+                #else
+                vm.exportData(using: exporter)
+                #endif
+            } label: {
+                Label("导出错题为 JSON", systemImage: "square.and.arrow.up")
+            }
+            Button {
+                #if os(macOS)
+                importOnMac()
+                #else
+                showImporter = true
+                #endif
+            } label: {
+                Label("从 JSON 导入", systemImage: "square.and.arrow.down")
+            }
+            Button(role: .destructive) {
+                showClearConfirm = true
+            } label: {
+                Label("清空全部本地数据", systemImage: "trash")
+            }
+        }
+    }
+
+    #if os(macOS)
+    /// macOS 上用 NSSavePanel 直接落盘，不走分享面板
+    private func exportOnMac() {
+        do {
+            let tempURL = try exporter.exportToFile()
+            let suggested = tempURL.lastPathComponent
+            guard let dest = MacFilePanels.saveFile(suggestedName: suggested, contentType: .json) else { return }
+            try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.copyItem(at: tempURL, to: dest)
+            vm.infoMessage = "已导出到 \(dest.path)"
+        } catch {
+            vm.errorMessage = error.localizedDescription
+        }
+    }
+
+    /// macOS 上用 NSOpenPanel 选 JSON 文件
+    private func importOnMac() {
+        guard let url = MacFilePanels.pickFile(contentTypes: [.json]) else { return }
+        vm.importData(from: url, using: exporter)
+    }
+    #endif
+
+    // MARK: - 关于
+    private var aboutSection: some View {
+        Section {
+            Button {
+                showAbout = true
+            } label: {
+                Label("关于 App", systemImage: "info.circle")
+            }
+        }
+    }
+}
+
+struct AboutView: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 64)).foregroundStyle(Color.accentColor)
+                Text("行测错题分析助手").font(.title2.weight(.bold))
+                Text("本地优先的公考行测错题记录与分析工具。\n通过 OCR 识别题目，结合 DeepSeek AI 分析思维漏洞，帮助你系统化复盘与提分。")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).padding(.horizontal, 24)
+                Text("v1.0 · 数据全部保存在本机").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.top, 40)
+            .navigationTitle("关于")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+            }
+        }
+    }
+}
+
+#Preview {
+    SettingsView()
+        .environmentObject(AppSettings())
+        .modelContainer(for: QuestionRecord.self, inMemory: true)
+}

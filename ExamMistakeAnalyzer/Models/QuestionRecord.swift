@@ -1,0 +1,216 @@
+import Foundation
+import SwiftData
+
+/// 错题记录。使用 SwiftData @Model 进行本地持久化。
+///
+/// CloudKit 兼容性要求：
+/// - 不能使用 `@Attribute(.unique)`（CloudKit 不支持唯一约束；UUID 自身已具备唯一性）
+/// - 所有非可选属性必须有默认值（init 已全部提供默认值）
+/// - 避免直接持久化数组/字典等 transformable 字段；tags 以 JSON 字符串保存，
+///   对外仍通过 `tags` 计算属性读写 `[String]`
+/// - 不存内联大 blob，图片改为文件存储（imageFileName 指向 Application Support/Images/<uuid>.jpg），
+///   只有小字符串走 CloudKit，图片字节留在各自设备本地。
+@Model
+final class QuestionRecord {
+    var id: UUID = UUID()
+    var createdAt: Date = Date()
+    var updatedAt: Date = Date()
+
+    // 原始素材：只存文件名，实际图片由 ImageFileStorage 在本地 Application Support 管理
+    var imageFileName: String?
+    var ocrRawText: String = ""
+
+    // 题目内容
+    var questionStem: String = ""
+    var optionA: String = ""
+    var optionB: String = ""
+    var optionC: String = ""
+    var optionD: String = ""
+    var optionE: String?
+
+    // 作答信息
+    var correctAnswer: String = ""
+    var userAnswer: String = ""
+    var userReason: String = ""
+
+    // 分类信息（questionType / masteryStatus 存枚举 rawValue）
+    var questionType: String = QuestionType.qita.rawValue
+    var difficulty: Int = 3
+    private var tagsJSON: String = "[]"
+
+    // AI 分析结果
+    var aiAnalysis: String = ""            // 原始/汇总文本（JSON 解析失败时保存原文）
+    var errorType: String = ""
+    var thinkingBug: String = ""
+    var knowledgePoint: String = ""
+    var whyCorrectAnswerIsRight: String = ""
+    var whyUserAnswerIsWrong: String = ""
+    var improvementSuggestion: String = ""
+    var similarTrap: String = ""
+    var nextPracticeAdvice: String = ""
+    var solutionWalkthrough: String = ""
+    var optionAnalysis: String = ""
+    var examTip: String = ""
+
+    // 复盘信息
+    var reviewCount: Int = 0
+    var lastReviewedAt: Date?
+    var nextReviewAt: Date?
+    var masteryStatus: String = MasteryStatus.notReviewed.rawValue
+
+    init(
+        id: UUID = UUID(),
+        createdAt: Date = .now,
+        updatedAt: Date = .now,
+        imageFileName: String? = nil,
+        ocrRawText: String = "",
+        questionStem: String = "",
+        optionA: String = "",
+        optionB: String = "",
+        optionC: String = "",
+        optionD: String = "",
+        optionE: String? = nil,
+        correctAnswer: String = "",
+        userAnswer: String = "",
+        userReason: String = "",
+        questionType: String = QuestionType.qita.rawValue,
+        difficulty: Int = 3,
+        tags: [String] = [],
+        aiAnalysis: String = "",
+        errorType: String = "",
+        thinkingBug: String = "",
+        knowledgePoint: String = "",
+        whyCorrectAnswerIsRight: String = "",
+        whyUserAnswerIsWrong: String = "",
+        improvementSuggestion: String = "",
+        similarTrap: String = "",
+        nextPracticeAdvice: String = "",
+        solutionWalkthrough: String = "",
+        optionAnalysis: String = "",
+        examTip: String = "",
+        reviewCount: Int = 0,
+        lastReviewedAt: Date? = nil,
+        nextReviewAt: Date? = nil,
+        masteryStatus: String = MasteryStatus.notReviewed.rawValue
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.imageFileName = imageFileName
+        self.ocrRawText = ocrRawText
+        self.questionStem = questionStem
+        self.optionA = optionA
+        self.optionB = optionB
+        self.optionC = optionC
+        self.optionD = optionD
+        self.optionE = optionE
+        self.correctAnswer = correctAnswer
+        self.userAnswer = userAnswer
+        self.userReason = userReason
+        self.questionType = questionType
+        self.difficulty = difficulty
+        self.tags = tags
+        self.aiAnalysis = aiAnalysis
+        self.errorType = errorType
+        self.thinkingBug = thinkingBug
+        self.knowledgePoint = knowledgePoint
+        self.whyCorrectAnswerIsRight = whyCorrectAnswerIsRight
+        self.whyUserAnswerIsWrong = whyUserAnswerIsWrong
+        self.improvementSuggestion = improvementSuggestion
+        self.similarTrap = similarTrap
+        self.nextPracticeAdvice = nextPracticeAdvice
+        self.solutionWalkthrough = solutionWalkthrough
+        self.optionAnalysis = optionAnalysis
+        self.examTip = examTip
+        self.reviewCount = reviewCount
+        self.lastReviewedAt = lastReviewedAt
+        self.nextReviewAt = nextReviewAt
+        self.masteryStatus = masteryStatus
+    }
+}
+
+// MARK: - 便捷计算属性
+extension QuestionRecord {
+    var tags: [String] {
+        get {
+            guard let data = tagsJSON.data(using: .utf8),
+                  let decoded = try? JSONDecoder().decode([String].self, from: data) else {
+                return []
+            }
+            return decoded
+        }
+        set {
+            let cleanTags = newValue
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            let uniqueTags = Array(NSOrderedSet(array: cleanTags)) as? [String] ?? cleanTags
+            guard let data = try? JSONEncoder().encode(uniqueTags),
+                  let encoded = String(data: data, encoding: .utf8) else {
+                tagsJSON = "[]"
+                return
+            }
+            tagsJSON = encoded
+        }
+    }
+
+    var typeEnum: QuestionType {
+        get { QuestionType(rawValue: questionType) ?? .qita }
+        set { questionType = newValue.rawValue }
+    }
+
+    var masteryEnum: MasteryStatus {
+        get { MasteryStatus(rawValue: masteryStatus) ?? .notReviewed }
+        set { masteryStatus = newValue.rawValue }
+    }
+
+    /// 题干摘要（用于列表展示）
+    var stemSummary: String {
+        let text = questionStem.isEmpty ? ocrRawText : questionStem
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// 选项数组（非空的）
+    var options: [(label: String, text: String)] {
+        var result: [(String, String)] = [
+            ("A", optionA), ("B", optionB), ("C", optionC), ("D", optionD)
+        ]
+        if let e = optionE, !e.trimmingCharacters(in: .whitespaces).isEmpty {
+            result.append(("E", e))
+        }
+        return result.filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    var hasAIAnalysis: Bool {
+        !aiAnalysis.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+        !thinkingBug.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 是否今日待复盘
+    var isDueForReview: Bool {
+        guard let next = nextReviewAt else { return masteryEnum != .mastered }
+        return next <= .now
+    }
+
+    /// 将 AI 结果写回记录
+    func apply(_ result: AIAnalysisResult, rawText: String) {
+        errorType = result.errorType
+        thinkingBug = result.thinkingBug
+        knowledgePoint = result.knowledgePoint
+        whyCorrectAnswerIsRight = result.whyCorrectAnswerIsRight
+        whyUserAnswerIsWrong = result.whyUserAnswerIsWrong
+        improvementSuggestion = result.improvementSuggestion
+        similarTrap = result.similarTrap
+        nextPracticeAdvice = result.nextPracticeAdvice
+        solutionWalkthrough = result.solutionWalkthrough
+        optionAnalysis = result.optionAnalysis
+        examTip = result.examTip
+        aiAnalysis = rawText
+        updatedAt = .now
+    }
+
+    /// 读取本地图片字节
+    func loadImageData() -> Data? {
+        guard let name = imageFileName else { return nil }
+        return ImageFileStorage.shared.loadData(named: name)
+    }
+}
