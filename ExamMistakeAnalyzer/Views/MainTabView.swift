@@ -15,6 +15,9 @@ struct MainTabView: View {
             StatisticsView()
                 .tabItem { Label("统计", systemImage: "chart.bar.xaxis") }
 
+            ShenlunMaterialView()
+                .tabItem { Label("申论", systemImage: "newspaper") }
+
             SettingsView()
                 .tabItem { Label("设置", systemImage: "gearshape") }
         }

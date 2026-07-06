@@ -93,7 +93,7 @@ final class DeepSeekService {
     }
 
     // ponytail: shared helper for "system + user → markdown text" calls; avoids duplicating HTTP boilerplate
-    private func freeformChat(system: String, user: String, temperature: Double = 0.3, timeout: TimeInterval = 120) async throws -> String {
+    private func freeformChat(system: String, user: String, temperature: Double = 0.3, timeout: TimeInterval = 120, responseFormat: ChatRequest.ResponseFormat? = nil) async throws -> String {
         guard !apiKey.trimmingCharacters(in: .whitespaces).isEmpty else {
             throw DeepSeekError.missingAPIKey
         }
@@ -107,7 +107,7 @@ final class DeepSeekService {
                 .init(role: "user", content: user)
             ],
             temperature: temperature,
-            response_format: nil
+            response_format: responseFormat
         )
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -174,6 +174,49 @@ final class DeepSeekService {
             user: weaknessSummary,
             temperature: 0.7  // ponytail: higher temp for题目多样性
         )
+    }
+
+    /// 将人民锐评文章整理成可直接复用的申论写作素材模块。
+    func generateShenlunMaterials(title: String, articles: [OpinionArticle]) async throws -> ShenlunMaterialAnalysis {
+        let source = articles.map { article in
+            """
+            标题：\(article.title)
+            日期：\(article.date)
+            链接：\(article.url)
+            正文摘录：\(String(article.content.prefix(900)))
+            """
+        }.joined(separator: "\n\n---\n\n")
+
+        let content = try await freeformChat(
+            system: """
+            你是公务员考试申论写作教练。请把给定的人民网评论文章整理为可模块化复用的申论素材。
+
+            只返回 JSON 对象，不要 markdown，不要额外解释。格式：
+            {
+              "countermeasures": [{"text": "对策表述", "usage": "适用主题/用法", "sourceTitle": "来源标题", "sourceURL": "来源链接"}],
+              "standardSentences": [{"text": "规范句子", "usage": "适用位置，如开头/过渡/结尾/分论点", "sourceTitle": "来源标题", "sourceURL": "来源链接"}],
+              "examples": [{"text": "可利用的案例事实", "usage": "可论证的观点", "sourceTitle": "来源标题", "sourceURL": "来源链接"}],
+              "templates": [{"text": "模板化表达或论证框架", "usage": "套用方式", "sourceTitle": "来源标题", "sourceURL": "来源链接"}]
+            }
+
+            分类要求：
+            - countermeasures 只放治理措施、制度安排、执行路径；
+            - standardSentences 只放可直接写进申论的规范表达；
+            - examples 只放具体案例、现象、事实；
+            - templates 只放可复用结构，如「问题-原因-对策-意义」。
+            - 合并重复或高度相似内容，不要编造事实，保留来源标题。
+            """,
+            user: "分析对象：\(title)\n\n\(source)",
+            temperature: 0.2,
+            responseFormat: .init(type: "json_object")
+        )
+
+        guard let json = Self.extractJSONObject(from: Self.stripCodeFence(content)),
+              let data = json.data(using: .utf8),
+              let result = try? JSONDecoder().decode(ShenlunMaterialAnalysis.self, from: data) else {
+            throw DeepSeekError.decodingFailed("AI 未返回有效的申论素材分类 JSON")
+        }
+        return result.deduplicated()
     }
 
     /// 用 DeepSeek 视觉模型识别题目图片，直接返回拆分好的题干与选项。
