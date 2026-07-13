@@ -27,18 +27,21 @@ struct AddQuestionView: View {
         VStack(spacing: 0) {
             header
             Divider()
-            ScrollView {
-                VStack(spacing: 16) {
-                    importCard
-                    if !vm.drafts.isEmpty {
+            if vm.drafts.isEmpty {
+                ScrollView { importCard.padding() }
+            } else {
+                ScrollView {
+                    VStack(spacing: 12) {
+                        importCard
                         progressCard
                         thumbnailStrip
-                        draftPager
                     }
+                    .padding()
                 }
-                .padding()
-            }
-            if !vm.drafts.isEmpty {
+                .frame(maxHeight: 260)
+                Divider()
+                draftPager
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
                 actionCard.padding(.horizontal).padding(.vertical, 8)
             }
@@ -209,8 +212,9 @@ struct AddQuestionView: View {
                 #endif
             }
             pagerContent
-                .frame(minHeight: 760)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .padding(.horizontal)
     }
 
     @ViewBuilder
