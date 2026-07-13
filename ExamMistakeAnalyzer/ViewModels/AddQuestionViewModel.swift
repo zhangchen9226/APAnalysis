@@ -125,6 +125,11 @@ final class AddQuestionViewModel: ObservableObject {
         drafts.append(contentsOf: additions)
     }
 
+    func addAndRecognize(_ images: [PlatformImage], settings: AppSettings) async {
+        addImages(images)
+        await recognizeAll(settings: settings)
+    }
+
     var invalidDraftNumbers: [Int] {
         drafts.enumerated().compactMap { index, draft in
             draft.recognitionState.isRecognized && draft.hasQuestionStem ? nil : index + 1

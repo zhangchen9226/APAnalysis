@@ -34,10 +34,13 @@ struct AddQuestionView: View {
                         progressCard
                         thumbnailStrip
                         draftPager
-                        actionCard
                     }
                 }
                 .padding()
+            }
+            if !vm.drafts.isEmpty {
+                Divider()
+                actionCard.padding(.horizontal).padding(.vertical, 8)
             }
         }
         .navigationTitle("批量添加错题")
@@ -92,6 +95,7 @@ struct AddQuestionView: View {
                         Label("批量选择图片", systemImage: "photo.on.rectangle.angled")
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(vm.isRecognizingBatch || vm.isAnalyzing)
 
                     #if os(iOS)
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
@@ -99,6 +103,7 @@ struct AddQuestionView: View {
                             Label("拍照", systemImage: "camera")
                         }
                         .buttonStyle(.bordered)
+                        .disabled(vm.isRecognizingBatch || vm.isAnalyzing)
                     }
                     #else
                     Button {
@@ -111,6 +116,7 @@ struct AddQuestionView: View {
                         Label("批量选择文件", systemImage: "folder")
                     }
                     .buttonStyle(.bordered)
+                    .disabled(vm.isRecognizingBatch || vm.isAnalyzing)
                     #endif
                 }
             }
@@ -134,11 +140,28 @@ struct AddQuestionView: View {
                     Text("正在识别第 \(min(vm.recognitionProgress + 1, vm.drafts.count))/\(vm.drafts.count) 题")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                recognitionButton
                 if let error = vm.errorMessage {
                     Text(error).font(.callout).foregroundStyle(.red)
                 }
             }
         }
+    }
+
+    private var recognitionButton: some View {
+        Button {
+            startRecognition()
+        } label: {
+            if vm.isRecognizingBatch {
+                HStack { ProgressView(); Text("批量识别中…") }
+            } else if vm.drafts.contains(where: { if case .failed = $0.recognitionState { true } else { false } }) {
+                Label("重试失败题目", systemImage: "arrow.clockwise")
+            } else {
+                Label("批量智能识别", systemImage: "sparkles.rectangle.stack")
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!vm.hasDraftsToRecognize || vm.isRecognizingBatch || vm.isAnalyzing)
     }
 
     private var thumbnailStrip: some View {
@@ -222,22 +245,6 @@ struct AddQuestionView: View {
         GroupBox {
             VStack(spacing: 10) {
                 Button {
-                    guard settings.hasAPIKey else {
-                        vm.errorMessage = DeepSeekError.missingAPIKey.errorDescription
-                        return
-                    }
-                    Task { await vm.recognizeAll(settings: settings) }
-                } label: {
-                    if vm.isRecognizingBatch {
-                        HStack { ProgressView(); Text("批量识别中…") }
-                    } else {
-                        Label("批量智能识别", systemImage: "sparkles.rectangle.stack")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!vm.hasDraftsToRecognize || vm.isRecognizingBatch || vm.isAnalyzing)
-
-                Button {
                     saveAndAnalyze()
                 } label: {
                     if vm.isAnalyzing {
@@ -275,8 +282,24 @@ struct AddQuestionView: View {
 
     private func appendImages(_ images: [PlatformImage]) {
         guard !images.isEmpty else { return }
-        vm.addImages(images)
-        selection = selection ?? vm.drafts.first?.id
+        guard settings.hasAPIKey else {
+            vm.addImages(images)
+            selection = selection ?? vm.drafts.first?.id
+            vm.errorMessage = DeepSeekError.missingAPIKey.errorDescription
+            return
+        }
+        Task {
+            await vm.addAndRecognize(images, settings: settings)
+            selection = selection ?? vm.drafts.first?.id
+        }
+    }
+
+    private func startRecognition() {
+        guard settings.hasAPIKey else {
+            vm.errorMessage = DeepSeekError.missingAPIKey.errorDescription
+            return
+        }
+        Task { await vm.recognizeAll(settings: settings) }
     }
 
     private func loadPhotos(_ items: [PhotosPickerItem]) async {

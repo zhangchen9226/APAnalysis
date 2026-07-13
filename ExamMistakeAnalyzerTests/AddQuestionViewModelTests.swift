@@ -77,6 +77,24 @@ final class AddQuestionViewModelTests: XCTestCase {
         XCTAssertEqual(vm.drafts[1].questionStem, "二")
     }
 
+    func testAddAndRecognizeStartsRecognitionForNewImages() async {
+        let images = [PlatformImage(), PlatformImage()]
+        var calls = 0
+        let vm = AddQuestionViewModel(
+            recognizeText: { _ in
+                calls += 1
+                return "题目\(calls)"
+            },
+            structureQuestion: { [self] text, _ in result(stem: text) }
+        )
+
+        await vm.addAndRecognize(images, settings: AppSettings())
+
+        XCTAssertEqual(calls, 2)
+        XCTAssertEqual(vm.drafts.map(\.recognitionState), [.recognized, .recognized])
+        XCTAssertEqual(vm.drafts.map(\.questionStem), ["题目1", "题目2"])
+    }
+
     func testBatchRecordsPreserveDraftOrderAndFields() {
         let vm = AddQuestionViewModel()
         vm.addImages([PlatformImage(), PlatformImage()])
