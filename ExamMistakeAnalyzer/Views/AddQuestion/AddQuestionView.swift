@@ -195,7 +195,10 @@ struct AddQuestionView: View {
         #if os(iOS)
         TabView(selection: $selection) {
             ForEach(vm.drafts) { draft in
-                QuestionDraftEditor(draft: draft) {
+                QuestionDraftEditor(
+                    draft: draft,
+                    retryDisabled: vm.isRecognizingBatch || vm.isAnalyzing
+                ) {
                     Task { await vm.recognize(draft: draft, settings: settings) }
                 }
                 .tag(Optional(draft.id))
@@ -205,7 +208,10 @@ struct AddQuestionView: View {
         #else
         if let selectedIndex {
             let draft = vm.drafts[selectedIndex]
-            QuestionDraftEditor(draft: draft) {
+            QuestionDraftEditor(
+                draft: draft,
+                retryDisabled: vm.isRecognizingBatch || vm.isAnalyzing
+            ) {
                 Task { await vm.recognize(draft: draft, settings: settings) }
             }
         }
@@ -325,6 +331,7 @@ struct AddQuestionView: View {
 
 private struct QuestionDraftEditor: View {
     @ObservedObject var draft: QuestionDraft
+    let retryDisabled: Bool
     let retry: () -> Void
     @State private var newTag = ""
     private let answerOptions = ["A", "B", "C", "D", "E"]
@@ -394,6 +401,7 @@ private struct QuestionDraftEditor: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(message).font(.callout).foregroundStyle(.red)
                 Button("重试本题", action: retry)
+                    .disabled(retryDisabled)
             }
         }
     }
