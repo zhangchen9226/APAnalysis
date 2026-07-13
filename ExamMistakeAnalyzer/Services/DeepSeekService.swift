@@ -21,7 +21,7 @@ enum DeepSeekError: LocalizedError {
         case .decodingFailed(let msg):
             return "返回内容解析失败：\(msg)"
         case .imageNotSupported(let model):
-            return "当前「识图模型」(\(model)) 不支持图片输入。\nAI 识别需要多模态模型；请在设置中改用支持视觉的模型，或改用「本地识别（Vision）」。"
+            return "当前「识图模型」(\(model)) 不支持图片输入。\n请使用默认的 Vision OCR + DeepSeek 文本整理流程。"
         }
     }
 }
