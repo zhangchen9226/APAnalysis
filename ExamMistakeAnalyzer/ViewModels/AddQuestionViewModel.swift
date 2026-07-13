@@ -7,145 +7,64 @@ import UIKit
 import AppKit
 #endif
 
-/// 添加错题页面的状态机：图片 -> OCR -> 解析 -> 编辑 -> 保存 ->（可选）AI 分析。
+enum RecognitionState: Equatable {
+    case pending
+    case recognizing
+    case recognized
+    case failed(String)
+
+    var isRecognized: Bool {
+        if case .recognized = self { return true }
+        return false
+    }
+}
+
+struct BatchAnalysisSummary: Equatable {
+    var successCount = 0
+    var failureCount = 0
+}
+
 @MainActor
-final class AddQuestionViewModel: ObservableObject {
+final class QuestionDraft: ObservableObject, Identifiable {
+    let id = UUID()
+    let image: PlatformImage
 
-    // 图片
-    @Published var image: PlatformImage?
-
-    // OCR
-    @Published var ocrRawText: String = ""
-    @Published var isRecognizing = false
-    @Published var isAIRecognizing = false
-
-    // 可编辑字段
-    @Published var questionStem: String = ""
-    @Published var optionA: String = ""
-    @Published var optionB: String = ""
-    @Published var optionC: String = ""
-    @Published var optionD: String = ""
-    @Published var optionE: String = ""
+    @Published var ocrRawText = ""
+    @Published var questionStem = ""
+    @Published var optionA = ""
+    @Published var optionB = ""
+    @Published var optionC = ""
+    @Published var optionD = ""
+    @Published var optionE = ""
     @Published var questionType: QuestionType = .yuyan
-    @Published var correctAnswer: String = ""
-    @Published var userAnswer: String = ""
-    @Published var userReason: String = ""
-    @Published var difficulty: Int = 3
+    @Published var correctAnswer = ""
+    @Published var userAnswer = ""
+    @Published var userReason = ""
+    @Published var difficulty = 3
     @Published var tags: [String] = []
+    @Published var recognitionState: RecognitionState = .pending
 
-    // AI
-    @Published var isAnalyzing = false
+    init(image: PlatformImage) {
+        self.image = image
+    }
 
-    // 错误提示
-    @Published var errorMessage: String?
-
-    private let ocrService = OCRService()
-
-    var canSave: Bool {
+    var hasQuestionStem: Bool {
         !questionStem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || !ocrRawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    // MARK: - OCR
-    func runOCR() async {
-        guard let image else { return }
-        isRecognizing = true
-        errorMessage = nil
-        defer { isRecognizing = false }
-        do {
-            let text = try await ocrService.recognizeText(from: image)
-            ocrRawText = text
-            applyParse(OCRParser.parse(text))
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    /// 智能识别：本地 Vision 先把图片转成文字，再交给 DeepSeek 文本模型整理、拆分题干与选项。
-    /// 这样既绕开 DeepSeek 不支持图片的限制，又比纯正则拆分准得多。需联网 + API Key。
-    func runSmartRecognize(settings: AppSettings) async {
-        guard settings.hasAPIKey else {
-            errorMessage = DeepSeekError.missingAPIKey.errorDescription
-            return
-        }
-        isAIRecognizing = true
-        errorMessage = nil
-        defer { isAIRecognizing = false }
-
-        // 1) 若还没有文字，先用本地 Vision 识别图片
-        if ocrRawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            guard let image else {
-                errorMessage = "请先选择图片或输入文字"
-                return
-            }
-            do {
-                ocrRawText = try await ocrService.recognizeText(from: image)
-            } catch {
-                errorMessage = error.localizedDescription
-                return
-            }
-        }
-        guard !ocrRawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            errorMessage = "没有可整理的文字"
-            return
-        }
-
-        // 2) 交给 DeepSeek 文本模型整理拆分
-        do {
-            let service = settings.makeDeepSeekService()
-            let result = try await service.structureQuestion(ocrText: ocrRawText, model: settings.modelName)
-            if !result.rawText.isEmpty { ocrRawText = result.rawText }
-            questionStem = result.stem.isEmpty ? ocrRawText : result.stem
-            optionA = result.optionA
-            optionB = result.optionB
-            optionC = result.optionC
-            optionD = result.optionD
-            optionE = result.optionE ?? ""
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    /// 用户手动点「重新解析」时，对当前 OCR 文本重新拆分
-    func reparse() {
-        applyParse(OCRParser.parse(ocrRawText))
-    }
-
-    private func applyParse(_ parsed: ParsedQuestion) {
-        // 解析成功就填充；失败则只填题干（其余留空，让用户手动输入）
-        questionStem = parsed.stem.isEmpty ? ocrRawText : parsed.stem
-        if parsed.isUsable {
-            optionA = parsed.optionA
-            optionB = parsed.optionB
-            optionC = parsed.optionC
-            optionD = parsed.optionD
-            optionE = parsed.optionE ?? ""
-        }
-    }
-
-    // MARK: - 标签
-    func addTag(_ raw: String) {
-        let tag = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !tag.isEmpty, !tags.contains(tag) else { return }
-        tags.append(tag)
-    }
-
-    func removeTag(_ tag: String) {
-        tags.removeAll { $0 == tag }
-    }
-
-    // MARK: - 构建记录
     func buildRecord() -> QuestionRecord {
-        // 图片落盘到本地，记录只存文件名
-        var fileName: String? = nil
-        if let img = image, let data = PlatformImageBridge.jpegData(img, compressionQuality: 0.7) {
+        var fileName: String?
+        if let data = PlatformImageBridge.jpegData(image, compressionQuality: 0.7) {
             fileName = ImageFileStorage.shared.save(data: data)
         }
         return QuestionRecord(
             imageFileName: fileName,
             ocrRawText: ocrRawText,
             questionStem: questionStem.trimmingCharacters(in: .whitespacesAndNewlines),
-            optionA: optionA, optionB: optionB, optionC: optionC, optionD: optionD,
+            optionA: optionA,
+            optionB: optionB,
+            optionC: optionC,
+            optionD: optionD,
             optionE: optionE.isEmpty ? nil : optionE,
             correctAnswer: correctAnswer.uppercased(),
             userAnswer: userAnswer.uppercased(),
@@ -155,43 +74,138 @@ final class AddQuestionViewModel: ObservableObject {
             tags: tags
         )
     }
+}
 
-    /// 保存并返回记录（由 View 负责 insert 到 context）
-    func makeRecordForSaving() -> QuestionRecord? {
-        guard canSave else {
-            errorMessage = "请至少填写题干内容"
+/// 添加错题页面的状态机：图片 -> OCR -> 解析 -> 编辑 -> 保存 ->（可选）AI 分析。
+@MainActor
+final class AddQuestionViewModel: ObservableObject {
+
+    typealias RecognizeText = (PlatformImage) async throws -> String
+    typealias StructureQuestion = (String, AppSettings) async throws -> VisionOCRResult
+    typealias AnalyzeQuestion = (QuestionRecord, AppSettings) async throws -> (AIAnalysisResult, String)
+
+    @Published var drafts: [QuestionDraft] = []
+    @Published var isRecognizingBatch = false
+    @Published var recognitionProgress = 0
+    @Published var isAnalyzing = false
+    @Published var analysisProgress = 0
+    @Published var errorMessage: String?
+
+    private let recognizeText: RecognizeText
+    private let structureQuestion: StructureQuestion
+    private let analyzeQuestion: AnalyzeQuestion
+    private var draftSubscriptions: [UUID: AnyCancellable] = [:]
+
+    init(
+        recognizeText: @escaping RecognizeText = { image in
+            try await OCRService().recognizeText(from: image)
+        },
+        structureQuestion: @escaping StructureQuestion = { text, settings in
+            try await settings.makeDeepSeekService().structureQuestion(
+                ocrText: text,
+                model: settings.modelName
+            )
+        },
+        analyzeQuestion: @escaping AnalyzeQuestion = { record, settings in
+            try await settings.makeDeepSeekService().analyzeQuestion(record: record)
+        }
+    ) {
+        self.recognizeText = recognizeText
+        self.structureQuestion = structureQuestion
+        self.analyzeQuestion = analyzeQuestion
+    }
+
+    func addImages(_ images: [PlatformImage]) {
+        let additions = images.map(QuestionDraft.init)
+        for draft in additions {
+            draftSubscriptions[draft.id] = draft.objectWillChange.sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+        }
+        drafts.append(contentsOf: additions)
+    }
+
+    var invalidDraftNumbers: [Int] {
+        drafts.enumerated().compactMap { index, draft in
+            draft.recognitionState.isRecognized && draft.hasQuestionStem ? nil : index + 1
+        }
+    }
+
+    var canBatchAnalyze: Bool {
+        !drafts.isEmpty && invalidDraftNumbers.isEmpty
+    }
+
+    var hasDraftsToRecognize: Bool {
+        drafts.contains { !$0.recognitionState.isRecognized }
+    }
+
+    func recognizeAll(settings: AppSettings) async {
+        guard !isRecognizingBatch else { return }
+        isRecognizingBatch = true
+        recognitionProgress = drafts.filter { $0.recognitionState.isRecognized }.count
+        defer { isRecognizingBatch = false }
+
+        for draft in drafts where !draft.recognitionState.isRecognized {
+            await recognize(draft: draft, settings: settings)
+            recognitionProgress += 1
+        }
+    }
+
+    func recognize(draft: QuestionDraft, settings: AppSettings) async {
+        draft.recognitionState = .recognizing
+        do {
+            let text = try await recognizeText(draft.image)
+            draft.ocrRawText = text
+            let result = try await structureQuestion(text, settings)
+            draft.ocrRawText = result.rawText.isEmpty ? text : result.rawText
+            draft.questionStem = result.stem.isEmpty ? draft.ocrRawText : result.stem
+            draft.optionA = result.optionA
+            draft.optionB = result.optionB
+            draft.optionC = result.optionC
+            draft.optionD = result.optionD
+            draft.optionE = result.optionE ?? ""
+            draft.recognitionState = .recognized
+        } catch {
+            draft.recognitionState = .failed(error.localizedDescription)
+        }
+    }
+
+    func makeRecordsForSaving() -> [QuestionRecord]? {
+        guard canBatchAnalyze else {
+            errorMessage = invalidDraftNumbers.isEmpty
+                ? "请先添加并识别题目图片"
+                : "请先处理第 \(invalidDraftNumbers.map(String.init).joined(separator: "、")) 题"
             return nil
         }
-        return buildRecord()
-    }
-
-    /// 对已保存记录执行 AI 分析（失败不影响已保存的错题）
-    func analyze(record: QuestionRecord, settings: AppSettings, storage: StorageService) async {
-        guard settings.hasAPIKey else {
-            errorMessage = DeepSeekError.missingAPIKey.errorDescription
-            return
-        }
-        isAnalyzing = true
-        defer { isAnalyzing = false }
-        do {
-            let service = settings.makeDeepSeekService()
-            let (result, raw) = try await service.analyzeQuestion(record: record)
-            record.apply(result, rawText: raw)
-            storage.save()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    func reset() {
-        image = nil
-        ocrRawText = ""
-        questionStem = ""
-        optionA = ""; optionB = ""; optionC = ""; optionD = ""; optionE = ""
-        questionType = .yuyan
-        correctAnswer = ""; userAnswer = ""; userReason = ""
-        difficulty = 3
-        tags = []
         errorMessage = nil
+        return drafts.map { $0.buildRecord() }
     }
+
+    func analyze(
+        records: [QuestionRecord],
+        settings: AppSettings,
+        storage: StorageService
+    ) async -> BatchAnalysisSummary {
+        isAnalyzing = true
+        analysisProgress = 0
+        var summary = BatchAnalysisSummary()
+        defer { isAnalyzing = false }
+
+        for record in records {
+            do {
+                let (result, raw) = try await analyzeQuestion(record, settings)
+                record.apply(result, rawText: raw)
+                storage.save()
+                summary.successCount += 1
+            } catch {
+                summary.failureCount += 1
+            }
+            analysisProgress += 1
+        }
+        if summary.failureCount > 0 {
+            errorMessage = "有 \(summary.failureCount) 道题分析失败，可在详情页重试"
+        }
+        return summary
+    }
+
 }

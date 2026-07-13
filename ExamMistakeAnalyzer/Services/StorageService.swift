@@ -17,6 +17,11 @@ final class StorageService {
         save()
     }
 
+    func insert(_ records: [QuestionRecord]) {
+        records.forEach(context.insert)
+        save()
+    }
+
     func delete(_ record: QuestionRecord) {
         context.delete(record)
         save()

@@ -57,6 +57,15 @@ enum MacFilePanels {
         return panel.runModal() == .OK ? panel.url : nil
     }
 
+    static func pickFiles(contentTypes: [UTType]) -> [URL] {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = contentTypes
+        return panel.runModal() == .OK ? panel.urls : []
+    }
+
     /// 选择保存位置
     static func saveFile(suggestedName: String, contentType: UTType) -> URL? {
         let panel = NSSavePanel()

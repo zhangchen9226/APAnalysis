@@ -8,356 +8,416 @@ struct AddQuestionView: View {
     @EnvironmentObject private var settings: AppSettings
 
     @StateObject private var vm = AddQuestionViewModel()
-
-    @State private var photoItem: PhotosPickerItem?
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var selection: UUID?
     @State private var showCamera = false
-    @State private var newTag = ""
-    @State private var savedRecord: QuestionRecord?
-    @State private var showAnalysisDone = false
-
-    private let answerOptions = ["A", "B", "C", "D", "E"]
+    @State private var cameraImage: PlatformImage?
+    @State private var resultMessage: String?
 
     var body: some View {
         #if os(macOS)
-        VStack(spacing: 0) {
-            macHeader
-            Divider()
-            Form {
-                imageSection
-                ocrSection
-                editSection
-                answerSection
-                tagsSection
-                if let error = vm.errorMessage {
-                    Section { Text(error).foregroundStyle(.red).font(.callout) }
-                }
-            }
-            .formStyle(.grouped)
-            Divider()
-            macFooter
-        }
-        .frame(minWidth: 640, idealWidth: 720, minHeight: 640, idealHeight: 780)
-        .onChange(of: photoItem) { _, newItem in
-            Task { await loadPhoto(newItem) }
-        }
-        .alert("AI 分析完成", isPresented: $showAnalysisDone) {
-            Button("好的") { dismiss() }
-        } message: {
-            Text("分析结果已保存到该错题，可在详情页查看。")
-        }
+        content
+            .frame(minWidth: 720, idealWidth: 820, minHeight: 700, idealHeight: 820)
         #else
-        NavigationStack {
-            Form {
-                imageSection
-                ocrSection
-                editSection
-                answerSection
-                tagsSection
+        NavigationStack { content }
+        #endif
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            ScrollView {
+                VStack(spacing: 16) {
+                    importCard
+                    if !vm.drafts.isEmpty {
+                        progressCard
+                        thumbnailStrip
+                        draftPager
+                        actionCard
+                    }
+                }
+                .padding()
+            }
+        }
+        .navigationTitle("批量添加错题")
+        .inlineNavigationTitle()
+        .sheet(isPresented: $showCamera) {
+            #if os(iOS)
+            CameraPicker(image: $cameraImage).ignoresSafeArea()
+            #endif
+        }
+        .onChange(of: cameraImage) { _, image in
+            guard let image else { return }
+            appendImages([image])
+            cameraImage = nil
+        }
+        .onChange(of: photoItems) { _, items in
+            Task { await loadPhotos(items) }
+        }
+        .alert("批量分析完成", isPresented: Binding(
+            get: { resultMessage != nil },
+            set: { if !$0 { resultMessage = nil; dismiss() } }
+        )) {
+            Button("好的") { resultMessage = nil; dismiss() }
+        } message: {
+            Text(resultMessage ?? "")
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Text("批量添加错题").font(.headline)
+            Spacer()
+            Button("取消") { dismiss() }
+                .keyboardShortcut(.cancelAction)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private var importCard: some View {
+        GroupBox("题目图片") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("暂按一张图片对应一道题，选择顺序即题目顺序。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    PhotosPicker(
+                        selection: $photoItems,
+                        maxSelectionCount: 50,
+                        selectionBehavior: .ordered,
+                        matching: .images
+                    ) {
+                        Label("批量选择图片", systemImage: "photo.on.rectangle.angled")
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    #if os(iOS)
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button { showCamera = true } label: {
+                            Label("拍照", systemImage: "camera")
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    #else
+                    Button {
+                        let images: [PlatformImage] = MacFilePanels.pickFiles(contentTypes: [.image]).compactMap { url -> PlatformImage? in
+                            guard let data = try? Data(contentsOf: url) else { return nil }
+                            return PlatformImage(data: data)
+                        }
+                        appendImages(images)
+                    } label: {
+                        Label("批量选择文件", systemImage: "folder")
+                    }
+                    .buttonStyle(.bordered)
+                    #endif
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var progressCard: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("共 \(vm.drafts.count) 题")
+                    Spacer()
+                    Text(recognitionSummary).foregroundStyle(.secondary)
+                }
+                if vm.isRecognizingBatch {
+                    ProgressView(
+                        value: Double(vm.recognitionProgress),
+                        total: Double(max(vm.drafts.count, 1))
+                    )
+                    Text("正在识别第 \(min(vm.recognitionProgress + 1, vm.drafts.count))/\(vm.drafts.count) 题")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if let error = vm.errorMessage {
-                    Section { Text(error).foregroundStyle(.red).font(.callout) }
+                    Text(error).font(.callout).foregroundStyle(.red)
                 }
             }
-            .navigationTitle("添加错题")
-            .inlineNavigationTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+        }
+    }
+
+    private var thumbnailStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Array(vm.drafts.enumerated()), id: \.element.id) { index, draft in
+                    Button { selection = draft.id } label: {
+                        VStack(spacing: 4) {
+                            Image(platform: draft.image)
+                                .resizable().scaledToFill()
+                                .frame(width: 64, height: 48).clipped()
+                                .clipShape(RoundedRectangle(cornerRadius: 7))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 7)
+                                        .stroke(selection == draft.id ? Color.accentColor : .clear, lineWidth: 2)
+                                }
+                            HStack(spacing: 3) {
+                                Image(systemName: stateIcon(draft.recognitionState))
+                                Text("\(index + 1)")
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(stateColor(draft.recognitionState))
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { save(thenAnalyze: false) }
-                        .disabled(!vm.canSave)
+            }
+        }
+    }
+
+    private var draftPager: some View {
+        VStack(spacing: 8) {
+            HStack {
+                #if os(macOS)
+                Button { moveSelection(-1) } label: { Image(systemName: "chevron.left") }
+                    .disabled(selectedIndex == 0)
+                #endif
+                Spacer()
+                Text("第 \((selectedIndex ?? 0) + 1)/\(vm.drafts.count) 题")
+                    .font(.headline)
+                Spacer()
+                #if os(macOS)
+                Button { moveSelection(1) } label: { Image(systemName: "chevron.right") }
+                    .disabled(selectedIndex == vm.drafts.count - 1)
+                #endif
+            }
+            pagerContent
+                .frame(minHeight: 760)
+        }
+    }
+
+    @ViewBuilder
+    private var pagerContent: some View {
+        #if os(iOS)
+        TabView(selection: $selection) {
+            ForEach(vm.drafts) { draft in
+                QuestionDraftEditor(
+                    draft: draft,
+                    retryDisabled: vm.isRecognizingBatch || vm.isAnalyzing
+                ) {
+                    Task { await vm.recognize(draft: draft, settings: settings) }
                 }
+                .tag(Optional(draft.id))
             }
-            .sheet(isPresented: $showCamera) {
-                CameraPicker(image: $vm.image).ignoresSafeArea()
-            }
-            .onChange(of: photoItem) { _, newItem in
-                Task { await loadPhoto(newItem) }
-            }
-            .alert("AI 分析完成", isPresented: $showAnalysisDone) {
-                Button("好的") { dismiss() }
-            } message: {
-                Text("分析结果已保存到该错题，可在详情页查看。")
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        #else
+        if let selectedIndex {
+            let draft = vm.drafts[selectedIndex]
+            QuestionDraftEditor(
+                draft: draft,
+                retryDisabled: vm.isRecognizingBatch || vm.isAnalyzing
+            ) {
+                Task { await vm.recognize(draft: draft, settings: settings) }
             }
         }
         #endif
     }
 
-    #if os(macOS)
-    private var macHeader: some View {
-        HStack {
-            Text("添加错题").font(.headline)
-            Spacer()
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
+    private var actionCard: some View {
+        GroupBox {
+            VStack(spacing: 10) {
+                Button {
+                    guard settings.hasAPIKey else {
+                        vm.errorMessage = DeepSeekError.missingAPIKey.errorDescription
+                        return
+                    }
+                    Task { await vm.recognizeAll(settings: settings) }
+                } label: {
+                    if vm.isRecognizingBatch {
+                        HStack { ProgressView(); Text("批量识别中…") }
+                    } else {
+                        Label("批量智能识别", systemImage: "sparkles.rectangle.stack")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!vm.hasDraftsToRecognize || vm.isRecognizingBatch || vm.isAnalyzing)
+
+                Button {
+                    saveAndAnalyze()
+                } label: {
+                    if vm.isAnalyzing {
+                        HStack {
+                            ProgressView()
+                            Text("批量分析 \(vm.analysisProgress)/\(vm.drafts.count)")
+                        }
+                    } else {
+                        Label("保存并批量分析", systemImage: "wand.and.stars")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+                .disabled(!vm.canBatchAnalyze || vm.isRecognizingBatch || vm.isAnalyzing)
+
+                if !vm.invalidDraftNumbers.isEmpty {
+                    Text("请先完成第 \(vm.invalidDraftNumbers.map(String.init).joined(separator: "、")) 题的识别与题干设置")
+                        .font(.caption).foregroundStyle(.orange)
+                }
             }
-            .buttonStyle(.plain)
-            .help("关闭（Esc）")
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
     }
 
-    private var macFooter: some View {
-        HStack {
-            Spacer()
-            Button("取消") { dismiss() }
-                .keyboardShortcut(.cancelAction)
-            Button("保存") { save(thenAnalyze: false) }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!vm.canSave)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Color.platformGroupedBackground)
+    private var selectedIndex: Int? {
+        guard let selection else { return nil }
+        return vm.drafts.firstIndex { $0.id == selection }
     }
-    #endif
 
-    // MARK: - 图片
-    private var imageSection: some View {
-        Section("题目图片") {
-            if let image = vm.image {
-                Image(platform: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxHeight: 260)
-                    .frame(maxWidth: .infinity)
+    private var recognitionSummary: String {
+        let success = vm.drafts.filter { $0.recognitionState == .recognized }.count
+        let failed = vm.drafts.filter { if case .failed = $0.recognitionState { true } else { false } }.count
+        return "已识别 \(success) · 失败 \(failed)"
+    }
+
+    private func appendImages(_ images: [PlatformImage]) {
+        guard !images.isEmpty else { return }
+        vm.addImages(images)
+        selection = selection ?? vm.drafts.first?.id
+    }
+
+    private func loadPhotos(_ items: [PhotosPickerItem]) async {
+        var images: [PlatformImage] = []
+        for item in items {
+            if let data = try? await item.loadTransferable(type: Data.self),
+               let image = PlatformImageBridge.image(from: data) {
+                images.append(image)
+            }
+        }
+        appendImages(images)
+        photoItems = []
+    }
+
+    private func moveSelection(_ offset: Int) {
+        guard let selectedIndex else { return }
+        let next = min(max(selectedIndex + offset, 0), vm.drafts.count - 1)
+        selection = vm.drafts[next].id
+    }
+
+    private func saveAndAnalyze() {
+        guard settings.hasAPIKey else {
+            vm.errorMessage = DeepSeekError.missingAPIKey.errorDescription
+            return
+        }
+        guard let records = vm.makeRecordsForSaving() else { return }
+        let storage = StorageService(context: modelContext)
+        storage.insert(records)
+        Task {
+            let summary = await vm.analyze(records: records, settings: settings, storage: storage)
+            resultMessage = "成功分析 \(summary.successCount) 题，失败 \(summary.failureCount) 题。失败题已保存，可在详情页重新分析。"
+        }
+    }
+
+    private func stateIcon(_ state: RecognitionState) -> String {
+        switch state {
+        case .pending: return "clock"
+        case .recognizing: return "ellipsis.circle"
+        case .recognized: return "checkmark.circle.fill"
+        case .failed: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    private func stateColor(_ state: RecognitionState) -> Color {
+        switch state {
+        case .pending, .recognizing: return .secondary
+        case .recognized: return .green
+        case .failed: return .red
+        }
+    }
+}
+
+private struct QuestionDraftEditor: View {
+    @ObservedObject var draft: QuestionDraft
+    let retryDisabled: Bool
+    let retry: () -> Void
+    @State private var newTag = ""
+    private let answerOptions = ["A", "B", "C", "D", "E"]
+
+    var body: some View {
+        Form {
+            Section("题目图片") {
+                Image(platform: draft.image)
+                    .resizable().scaledToFit()
+                    .frame(maxHeight: 240).frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
-            } else {
-                #if os(macOS)
-                // macOS：图片拖入区域
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [6]))
-                    VStack(spacing: 6) {
-                        Image(systemName: "square.and.arrow.down").font(.title2)
-                        Text("拖拽题目图片到此处").font(.callout)
-                    }
-                    .foregroundStyle(.secondary)
-                }
-                .frame(height: 120)
-                .onDrop(of: [.fileURL, .image], isTargeted: nil) { providers in
-                    handleDrop(providers)
-                }
-                #endif
+                recognitionStatus
             }
-            // 每个控件独立成行 + .borderless，避免 Form 行级点击把「相册选择」误触发成「拍照」
-            PhotosPicker(selection: $photoItem, matching: .images) {
-                Label("相册选择", systemImage: "photo.on.rectangle")
+            Section("OCR 原文（可编辑）") {
+                TextEditor(text: $draft.ocrRawText).frame(minHeight: 70)
             }
-            .buttonStyle(.borderless)
-
-            #if os(iOS)
-            if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button { showCamera = true } label: {
-                    Label("拍照", systemImage: "camera")
+            Section("题干与选项") {
+                TextEditor(text: $draft.questionStem).frame(minHeight: 70)
+                labeledField("A", text: $draft.optionA)
+                labeledField("B", text: $draft.optionB)
+                labeledField("C", text: $draft.optionC)
+                labeledField("D", text: $draft.optionD)
+                labeledField("E（可选）", text: $draft.optionE)
+                Picker("题型", selection: $draft.questionType) {
+                    ForEach(QuestionType.allCases) { Text($0.rawValue).tag($0) }
                 }
-                .buttonStyle(.borderless)
+                Stepper("难度：\(draft.difficulty) 星", value: $draft.difficulty, in: 1...5)
             }
-            #elseif os(macOS)
-            Button {
-                if let url = MacFilePanels.pickFile(contentTypes: [.image]),
-                   let data = try? Data(contentsOf: url),
-                   let img = PlatformImage(data: data) {
-                    vm.image = img
-                }
-            } label: {
-                Label("从文件选择…", systemImage: "folder")
+            Section("作答信息") {
+                Text("正确答案").font(.caption).foregroundStyle(.secondary)
+                AnswerOptionPicker(options: answerOptions, selection: $draft.correctAnswer, tint: .green)
+                Text("我的错误答案").font(.caption).foregroundStyle(.secondary)
+                AnswerOptionPicker(options: answerOptions, selection: $draft.userAnswer, tint: .red)
+                Text("当时为什么选这个答案").font(.caption).foregroundStyle(.secondary)
+                TextEditor(text: $draft.userReason).frame(minHeight: 60)
             }
-            .buttonStyle(.borderless)
-            #endif
-
-            if vm.image != nil {
-                Button {
-                    Task { await vm.runOCR() }
-                } label: {
-                    if vm.isRecognizing {
-                        HStack { ProgressView(); Text("本地识别中…") }
-                    } else {
-                        Label("本地识别（Vision）", systemImage: "text.viewfinder")
+            Section("标签") {
+                if !draft.tags.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach(draft.tags, id: \.self) { tag in
+                                TagChip(text: tag) { draft.tags.removeAll { $0 == tag } }
+                            }
+                        }
                     }
                 }
-                .buttonStyle(.borderless)
-                .disabled(vm.isRecognizing || vm.isAIRecognizing)
-
-                Button {
-                    Task { await vm.runSmartRecognize(settings: settings) }
-                } label: {
-                    if vm.isAIRecognizing {
-                        HStack { ProgressView(); Text("AI 整理中…") }
-                    } else {
-                        Label("智能识别（Vision + DeepSeek 拆分）", systemImage: "sparkles.rectangle.stack")
-                    }
+                HStack {
+                    TextField("添加标签", text: $newTag)
+                    Button("添加", action: addTag)
+                        .disabled(newTag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .buttonStyle(.borderless)
-                .disabled(vm.isRecognizing || vm.isAIRecognizing)
             }
         }
+        .formStyle(.grouped)
     }
 
-    // MARK: - OCR 原文
-    private var ocrSection: some View {
-        Section {
-            TextEditor(text: $vm.ocrRawText)
-                .frame(minHeight: 80)
-            Button {
-                vm.reparse()
-            } label: {
-                Label("本地拆分题干和选项", systemImage: "arrow.triangle.branch")
+    @ViewBuilder
+    private var recognitionStatus: some View {
+        switch draft.recognitionState {
+        case .pending:
+            Label("等待批量识别", systemImage: "clock").foregroundStyle(.secondary)
+        case .recognizing:
+            HStack { ProgressView(); Text("Vision OCR + DeepSeek 整理中…") }
+        case .recognized:
+            Label("识别完成", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 6) {
+                Text(message).font(.callout).foregroundStyle(.red)
+                Button("重试本题", action: retry)
+                    .disabled(retryDisabled)
             }
-            .buttonStyle(.borderless)
-            .disabled(vm.ocrRawText.isEmpty)
-
-            Button {
-                Task { await vm.runSmartRecognize(settings: settings) }
-            } label: {
-                if vm.isAIRecognizing {
-                    HStack { ProgressView(); Text("AI 整理中…") }
-                } else {
-                    Label("AI 整理拆分（DeepSeek）", systemImage: "sparkles")
-                }
-            }
-            .buttonStyle(.borderless)
-            .disabled(vm.ocrRawText.isEmpty || vm.isAIRecognizing)
-        } header: {
-            Text("OCR 识别原文（可编辑）")
-        } footer: {
-            Text("可手动修改文字后，用「AI 整理拆分」让 DeepSeek 重新分好题干与选项。")
-        }
-    }
-
-    // MARK: - 编辑题干/选项
-    private var editSection: some View {
-        Section("题干与选项") {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("题干").font(.caption).foregroundStyle(.secondary)
-                TextEditor(text: $vm.questionStem).frame(minHeight: 60)
-            }
-            labeledField("A", text: $vm.optionA)
-            labeledField("B", text: $vm.optionB)
-            labeledField("C", text: $vm.optionC)
-            labeledField("D", text: $vm.optionD)
-            labeledField("E（可选）", text: $vm.optionE)
-
-            Picker("题型", selection: $vm.questionType) {
-                ForEach(QuestionType.allCases) { Text($0.rawValue).tag($0) }
-            }
-            Stepper("难度：\(vm.difficulty) 星", value: $vm.difficulty, in: 1...5)
         }
     }
 
     private func labeledField(_ label: String, text: Binding<String>) -> some View {
         HStack(alignment: .top) {
-            Text(label).frame(width: 56, alignment: .leading).foregroundStyle(.secondary)
+            Text(label).frame(width: 64, alignment: .leading).foregroundStyle(.secondary)
             TextField("选项内容", text: text, axis: .vertical)
         }
     }
 
-    // MARK: - 答案与理由
-    private var answerSection: some View {
-        Section("作答信息") {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("正确答案").font(.caption).foregroundStyle(.secondary)
-                AnswerOptionPicker(options: answerOptions, selection: $vm.correctAnswer, tint: .green)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("我的错误答案").font(.caption).foregroundStyle(.secondary)
-                AnswerOptionPicker(options: answerOptions, selection: $vm.userAnswer, tint: .red)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("当时为什么选这个答案").font(.caption).foregroundStyle(.secondary)
-                TextEditor(text: $vm.userReason).frame(minHeight: 60)
-            }
-        }
-    }
-
-    // MARK: - 标签
-    private var tagsSection: some View {
-        Section("标签") {
-            if !vm.tags.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(vm.tags, id: \.self) { tag in
-                            TagChip(text: tag) { vm.removeTag(tag) }
-                        }
-                    }
-                }
-            }
-            HStack {
-                TextField("添加标签，如：成语、增长率", text: $newTag)
-                    .onSubmit { commitTag() }
-                Button("添加") { commitTag() }
-                    .disabled(newTag.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-
-            Button {
-                save(thenAnalyze: true)
-            } label: {
-                if vm.isAnalyzing {
-                    HStack { ProgressView(); Text("AI 分析中…") }
-                } else {
-                    Label("保存并 AI 分析", systemImage: "sparkles")
-                }
-            }
-            .disabled(!vm.canSave || vm.isAnalyzing)
-        }
-    }
-
-    // MARK: - 动作
-    private func commitTag() {
-        vm.addTag(newTag)
+    private func addTag() {
+        let tag = newTag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !tag.isEmpty, !draft.tags.contains(tag) else { return }
+        draft.tags.append(tag)
         newTag = ""
-    }
-
-    private func loadPhoto(_ item: PhotosPickerItem?) async {
-        guard let item else { return }
-        if let data = try? await item.loadTransferable(type: Data.self),
-           let img = PlatformImageBridge.image(from: data) {
-            vm.image = img
-        }
-    }
-
-    #if os(macOS)
-    /// 处理拖入：文件 URL 或直接的图像数据
-    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        guard let provider = providers.first else { return false }
-        if provider.canLoadObject(ofClass: URL.self) {
-            _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                guard let url,
-                      let data = try? Data(contentsOf: url),
-                      let img = PlatformImage(data: data) else { return }
-                Task { @MainActor in vm.image = img }
-            }
-            return true
-        }
-        provider.loadDataRepresentation(forTypeIdentifier: "public.image") { data, _ in
-            guard let data, let img = PlatformImage(data: data) else { return }
-            Task { @MainActor in vm.image = img }
-        }
-        return true
-    }
-    #endif
-
-    private func save(thenAnalyze: Bool) {
-        guard let record = vm.makeRecordForSaving() else { return }
-        let storage = StorageService(context: modelContext)
-        storage.insert(record)
-        savedRecord = record
-
-        if thenAnalyze {
-            Task {
-                await vm.analyze(record: record, settings: settings, storage: storage)
-                if vm.errorMessage == nil {
-                    showAnalysisDone = true
-                }
-            }
-        } else {
-            dismiss()
-        }
     }
 }
 
