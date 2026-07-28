@@ -10,6 +10,10 @@ struct ExamMistakeAnalyzerApp: App {
     /// 若用户未登录 iCloud 或同步初始化失败，回退到本地存储，不影响 App 使用。
     let container: ModelContainer = {
         let schema = Schema([QuestionRecord.self])
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+            return try! ModelContainer(for: schema, configurations: [memory])
+        }
         let containerID = "iCloud.com.zhangchen.apanalysis"
         let cloudConfig = ModelConfiguration(
             "ExamMistakeCloud",
