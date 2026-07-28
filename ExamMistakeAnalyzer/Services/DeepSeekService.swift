@@ -219,6 +219,50 @@ final class DeepSeekService {
         return result.deduplicated()
     }
 
+    /// 核验搜索候选，判断是否能形成“题干正文 → 首发页面”的闭合来源链。
+    func assessSource(stem: String, candidates: [SourceCandidate]) async throws -> SourceAssessment {
+        let limitedCandidates = Array(candidates.prefix(5))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        let candidateData = try encoder.encode(limitedCandidates)
+        let candidateJSON = String(data: candidateData, encoding: .utf8) ?? "[]"
+        let content = try await freeformChat(
+            system: """
+            你是文章来源核验员。根据题干正文与搜索候选判断原始发表页。
+            只返回 JSON 对象，不要 markdown 或额外解释：
+            {
+              "confirmed": true,
+              "selectedURL": "候选中的完整 URL；不确认则为空",
+              "confidence": 0.0,
+              "evidence": "正文连续匹配、发布时间、站点及来源链证据",
+              "rejectionSummary": "排除转载、题库、聚合页的理由",
+              "hasSourceChainGap": false
+            }
+            只允许从候选 URL 中选择 selectedURL，绝不能创造、改写或补全 URL。
+            题库、培训、聚合页面不能作为原始来源；标明转载或引用其他来源的页面不能确认为首发。
+            证据不足、发布时间或来源链无法闭合时，confirmed 必须为 false。
+            """,
+            user: "题干：\n\(stem)\n\n候选（最多 5 条）：\n\(candidateJSON)",
+            temperature: 0,
+            responseFormat: .init(type: "json_object")
+        )
+
+        guard let json = Self.extractJSONObject(from: Self.stripCodeFence(content)),
+              let data = json.data(using: .utf8),
+              var assessment = try? JSONDecoder().decode(SourceAssessment.self, from: data) else {
+            throw DeepSeekError.decodingFailed("AI 未返回有效的来源核验 JSON")
+        }
+
+        let allowedURLs = Set(limitedCandidates.map(\.url))
+        if assessment.confirmed && !allowedURLs.contains(assessment.selectedURL) {
+            assessment.confirmed = false
+            assessment.selectedURL = ""
+            assessment.hasSourceChainGap = true
+            assessment.evidence = "核验结果引用了候选列表之外的网址，已拒绝。"
+        }
+        return assessment
+    }
+
     /// 用 DeepSeek 视觉模型识别题目图片，直接返回拆分好的题干与选项。
     /// 需要使用多模态模型（如 deepseek-v4-flash / deepseek-v4-pro）；纯文本模型会报错。
     /// - Parameters:
@@ -244,6 +288,7 @@ final class DeepSeekService {
           "optionC": "C 选项文字",
           "optionD": "D 选项文字",
           "optionE": "E 选项文字，没有则空字符串",
+          "questionSubtype": "若为选词填空填 cloze，否则填 other",
           "rawText": "图片中全部文字的原始转写"
         }
         若某个选项不存在则填空字符串。
@@ -324,6 +369,7 @@ final class DeepSeekService {
           "optionC": "C 选项正文",
           "optionD": "D 选项正文",
           "optionE": "E 选项正文，没有则空字符串",
+          "questionSubtype": "若为选词填空填 cloze，否则填 other",
           "rawText": "整理后的完整文字"
         }
         """
@@ -465,6 +511,7 @@ struct VisionOCRResult: Decodable {
     var optionC: String = ""
     var optionD: String = ""
     var optionE: String? = nil
+    var questionSubtype: QuestionSubtype?
     var rawText: String = ""
 
     init(from decoder: Decoder) throws {
@@ -477,6 +524,7 @@ struct VisionOCRResult: Decodable {
         optionD = str(.optionD)
         let e = str(.optionE)
         optionE = e.isEmpty ? nil : e
+        questionSubtype = try? c.decodeIfPresent(QuestionSubtype.self, forKey: .questionSubtype)
         rawText = str(.rawText)
     }
 
@@ -486,6 +534,6 @@ struct VisionOCRResult: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case stem, optionA, optionB, optionC, optionD, optionE, rawText
+        case stem, optionA, optionB, optionC, optionD, optionE, questionSubtype, rawText
     }
 }
