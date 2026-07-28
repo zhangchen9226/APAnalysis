@@ -52,6 +52,17 @@ final class QuestionRecord {
     var optionAnalysis: String = ""
     var examTip: String = ""
 
+    // 选词填空文章来源溯源（候选列表以 JSON 字符串保存，兼容 CloudKit）
+    var sourceTraceStatus: String = SourceTraceStatus.pending.rawValue
+    var sourceTitle: String = ""
+    var sourceURL: String = ""
+    var sourceSiteName: String = ""
+    var sourcePublishedAtText: String = ""
+    var sourceConfidence: Double = 0
+    var sourceEvidence: String = ""
+    private var sourceCandidatesJSON: String = "[]"
+    var sourceCheckedAt: Date?
+
     // 复盘信息
     var reviewCount: Int = 0
     var lastReviewedAt: Date?
@@ -183,6 +194,45 @@ extension QuestionRecord {
     var hasAIAnalysis: Bool {
         !aiAnalysis.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
         !thinkingBug.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var sourceTraceResult: SourceTraceResult {
+        let candidates: [SourceCandidate]
+        if let data = sourceCandidatesJSON.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([SourceCandidate].self, from: data) {
+            candidates = decoded
+        } else {
+            candidates = []
+        }
+        return SourceTraceResult(
+            status: SourceTraceStatus(rawValue: sourceTraceStatus) ?? .pending,
+            sourceTitle: sourceTitle,
+            sourceURL: sourceURL,
+            sourceSiteName: sourceSiteName,
+            sourcePublishedAtText: sourcePublishedAtText,
+            confidence: sourceConfidence,
+            evidence: sourceEvidence,
+            candidates: candidates,
+            checkedAt: sourceCheckedAt
+        )
+    }
+
+    func applySourceTrace(_ result: SourceTraceResult) {
+        sourceTraceStatus = result.status.rawValue
+        sourceTitle = result.sourceTitle
+        sourceURL = result.sourceURL
+        sourceSiteName = result.sourceSiteName
+        sourcePublishedAtText = result.sourcePublishedAtText
+        sourceConfidence = result.confidence
+        sourceEvidence = result.evidence
+        sourceCheckedAt = result.checkedAt
+        if let data = try? JSONEncoder().encode(result.candidates),
+           let json = String(data: data, encoding: .utf8) {
+            sourceCandidatesJSON = json
+        } else {
+            sourceCandidatesJSON = "[]"
+        }
+        updatedAt = .now
     }
 
     /// 是否今日待复盘

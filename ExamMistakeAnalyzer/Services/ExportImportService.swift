@@ -36,6 +36,15 @@ struct QuestionDTO: Codable {
     var lastReviewedAt: Date?
     var nextReviewAt: Date?
     var masteryStatus: String
+    var sourceTraceStatus: String?
+    var sourceTitle: String?
+    var sourceURL: String?
+    var sourceSiteName: String?
+    var sourcePublishedAtText: String?
+    var sourceConfidence: Double?
+    var sourceEvidence: String?
+    var sourceCandidates: [SourceCandidate]?
+    var sourceCheckedAt: Date?
 
     init(_ r: QuestionRecord) {
         id = r.id
@@ -72,6 +81,16 @@ struct QuestionDTO: Codable {
         lastReviewedAt = r.lastReviewedAt
         nextReviewAt = r.nextReviewAt
         masteryStatus = r.masteryStatus
+        let source = r.sourceTraceResult
+        sourceTraceStatus = source.status.rawValue
+        sourceTitle = source.sourceTitle
+        sourceURL = source.sourceURL
+        sourceSiteName = source.sourceSiteName
+        sourcePublishedAtText = source.sourcePublishedAtText
+        sourceConfidence = source.confidence
+        sourceEvidence = source.evidence
+        sourceCandidates = source.candidates
+        sourceCheckedAt = source.checkedAt
     }
 
     func toModel() -> QuestionRecord {
@@ -80,7 +99,7 @@ struct QuestionDTO: Codable {
         if let b64 = imageBase64, let data = Data(base64Encoded: b64) {
             fileName = ImageFileStorage.shared.save(data: data)
         }
-        return QuestionRecord(
+        let record = QuestionRecord(
             id: id,
             createdAt: createdAt,
             updatedAt: updatedAt,
@@ -98,6 +117,21 @@ struct QuestionDTO: Codable {
             reviewCount: reviewCount, lastReviewedAt: lastReviewedAt,
             nextReviewAt: nextReviewAt, masteryStatus: masteryStatus
         )
+        if let status = sourceTraceStatus.flatMap(SourceTraceStatus.init(rawValue:)) {
+            record.applySourceTrace(SourceTraceResult(
+                status: status,
+                sourceTitle: sourceTitle ?? "",
+                sourceURL: sourceURL ?? "",
+                sourceSiteName: sourceSiteName ?? "",
+                sourcePublishedAtText: sourcePublishedAtText ?? "",
+                confidence: sourceConfidence ?? 0,
+                evidence: sourceEvidence ?? "",
+                candidates: sourceCandidates ?? [],
+                checkedAt: sourceCheckedAt
+            ))
+            record.updatedAt = updatedAt
+        }
+        return record
     }
 }
 

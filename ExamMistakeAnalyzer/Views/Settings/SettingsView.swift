@@ -7,6 +7,7 @@ struct SettingsView: View {
     @StateObject private var vm = SettingsViewModel()
 
     @State private var showAPIKey = false
+    @State private var showBaiduAPIKey = false
     @State private var showImporter = false
     @State private var showClearConfirm = false
     @State private var showAbout = false
@@ -21,6 +22,7 @@ struct SettingsView: View {
             Form {
                 syncSection
                 apiSection
+                sourceTraceSection
                 dataSection
                 aboutSection
             }
@@ -64,6 +66,32 @@ struct SettingsView: View {
             )) {
                 Button("好的") { vm.errorMessage = nil }
             } message: { Text(vm.errorMessage ?? "") }
+        }
+    }
+
+    private var sourceTraceSection: some View {
+        Section {
+            HStack {
+                if showBaiduAPIKey {
+                    TextField("百度千帆 API Key", text: $settings.baiduSearchAPIKey)
+                        .plainTextInput()
+                } else {
+                    SecureField("百度千帆 API Key", text: $settings.baiduSearchAPIKey)
+                }
+                Button {
+                    showBaiduAPIKey.toggle()
+                } label: {
+                    Image(systemName: showBaiduAPIKey ? "eye.slash" : "eye")
+                }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            Text("选词填空文章来源溯源")
+        } footer: {
+            Text(settings.hasBaiduSearchAPIKey
+                 ? "百度搜索 Key 已保存在系统钥匙串。识别到选词填空后会自动查找原始发表页并过滤题库、聚合和转载页面。"
+                 : "填写百度千帆 API Key 后启用自动溯源。未配置时不影响题目识别、保存和 AI 分析。")
+                .foregroundStyle(settings.hasBaiduSearchAPIKey ? .green : .secondary)
         }
     }
 
