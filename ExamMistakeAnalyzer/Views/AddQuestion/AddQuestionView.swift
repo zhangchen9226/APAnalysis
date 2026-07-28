@@ -387,6 +387,12 @@ private struct QuestionDraftEditor: View {
                 }
                 Stepper("难度：\(draft.difficulty) 星", value: $draft.difficulty, in: 1...5)
             }
+            if draft.sourceTraceResult.status != .notApplicable,
+               draft.sourceTraceResult.status != .pending {
+                Section("文章来源溯源") {
+                    sourceTraceStatus
+                }
+            }
             Section("作答信息") {
                 Text("正确答案").font(.caption).foregroundStyle(.secondary)
                 AnswerOptionPicker(options: answerOptions, selection: $draft.correctAnswer, tint: .green)
@@ -413,6 +419,31 @@ private struct QuestionDraftEditor: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    private var sourceTraceStatus: some View {
+        switch draft.sourceTraceResult.status {
+        case .tracing:
+            HStack { ProgressView(); Text("正在搜索并核验原始发表页…") }
+        case .confirmed:
+            Label("已找到：\(draft.sourceTraceResult.sourceTitle)", systemImage: "checkmark.seal.fill")
+                .foregroundStyle(.green)
+            Text(draft.sourceTraceResult.sourceSiteName)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .unconfirmed:
+            Label("暂未找到证据充分的原始发表页", systemImage: "questionmark.circle")
+                .foregroundStyle(.orange)
+        case .missingConfiguration:
+            Label("未配置百度搜索 Key，保存后可在详情页重试", systemImage: "key")
+                .foregroundStyle(.orange)
+        case .failed:
+            Label("溯源失败，不影响保存", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+        case .pending, .notApplicable:
+            EmptyView()
+        }
     }
 
     @ViewBuilder
