@@ -104,9 +104,8 @@ enum SourceTraceEngine {
                 return nil
             }
             let searchable = input.title + input.siteName + input.snippet
-            let urlText = url.lowercased()
             guard !questionBankSignals.contains(where: searchable.contains),
-                  !questionBankURLSignals.contains(where: urlText.contains) else {
+                  !isQuestionBankURL(url) else {
                 return nil
             }
 
@@ -182,6 +181,17 @@ enum SourceTraceEngine {
         ]
         .filter { !$0.isEmpty }
         .joined(separator: "\n")
+    }
+
+    private static func isQuestionBankURL(_ rawURL: String) -> Bool {
+        guard let components = URLComponents(string: rawURL) else { return false }
+        let searchable = [components.host ?? "", components.path]
+            .joined(separator: "/")
+            .lowercased()
+        let tokens = searchable
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+        return tokens.contains(where: questionBankURLSignals.contains)
     }
 
     private static func matchingPassages(for stem: String) -> [String] {

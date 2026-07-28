@@ -89,4 +89,35 @@ final class QuestionDetailSourceTraceTests: XCTestCase {
         XCTAssertEqual(record.sourceTraceResult, previous)
         XCTAssertTrue(vm.errorMessage?.contains("百度搜索 API Key") == true)
     }
+
+    func testLegacyLanguageQuestionWithoutTraceOffersAndStartsManualTrace() async throws {
+        var receivedSubtype: QuestionSubtype?
+        let expected = SourceTraceResult(
+            status: .confirmed,
+            sourceTitle: "旧题原文",
+            sourceURL: "https://example.com/legacy",
+            checkedAt: .now
+        )
+        let vm = QuestionDetailViewModel(
+            hasSearchConfiguration: { _ in true },
+            traceSource: { _, _, subtype, _ in
+                receivedSubtype = subtype
+                return expected
+            }
+        )
+        let record = QuestionRecord(
+            questionStem: "依次填入下列文段中最恰当的一项，基层治理需要倾听群众声音才能提升公共服务质量。",
+            optionA: "精准",
+            optionB: "精细",
+            optionC: "精确",
+            optionD: "精密",
+            questionType: QuestionType.yuyan.rawValue
+        )
+
+        XCTAssertTrue(vm.shouldOfferSourceTrace(for: record))
+        await vm.retrace(record: record, settings: AppSettings(), storage: try storage())
+
+        XCTAssertEqual(receivedSubtype, .cloze)
+        XCTAssertEqual(record.sourceTraceResult, expected)
+    }
 }

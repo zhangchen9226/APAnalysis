@@ -54,7 +54,7 @@ struct QuestionDetailView: View {
                     if shouldShowSourceTrace {
                         Button {
                             Task { await vm.retrace(record: record, settings: settings, storage: storage) }
-                        } label: { Label("重新溯源", systemImage: "magnifyingglass") }
+                        } label: { Label(sourceTraceActionTitle, systemImage: "magnifyingglass") }
                     }
                     Divider()
                     Button(role: .destructive) { showDeleteConfirm = true } label: {
@@ -77,11 +77,13 @@ struct QuestionDetailView: View {
     }
 
     private var shouldShowSourceTrace: Bool {
-        SourceTraceEngine.isCloze(
-            stem: record.questionStem,
-            options: record.options.map(\.text),
-            aiSubtype: nil
-        ) || ![SourceTraceStatus.pending, .notApplicable].contains(record.sourceTraceResult.status)
+        vm.shouldOfferSourceTrace(for: record)
+    }
+
+    private var sourceTraceActionTitle: String {
+        [SourceTraceStatus.pending, .notApplicable].contains(record.sourceTraceResult.status)
+            ? "开始溯源"
+            : "重新溯源"
     }
 
     private var sourceTraceCard: some View {
@@ -116,9 +118,9 @@ struct QuestionDetailView: View {
                     Task { await vm.retrace(record: record, settings: settings, storage: storage) }
                 } label: {
                     if vm.isTracingSource {
-                        HStack { ProgressView(); Text("正在重新溯源…") }
+                        HStack { ProgressView(); Text("正在溯源…") }
                     } else {
-                        Label("重新溯源", systemImage: "arrow.clockwise")
+                        Label(sourceTraceActionTitle, systemImage: "arrow.clockwise")
                     }
                 }
                 .buttonStyle(.bordered)
@@ -154,10 +156,8 @@ struct QuestionDetailView: View {
                 .foregroundStyle(.orange)
         case .tracing:
             HStack { ProgressView(); Text("正在核验来源…") }
-        case .pending:
+        case .pending, .notApplicable:
             Text("尚未进行文章来源溯源").foregroundStyle(.secondary)
-        case .notApplicable:
-            EmptyView()
         }
     }
 
