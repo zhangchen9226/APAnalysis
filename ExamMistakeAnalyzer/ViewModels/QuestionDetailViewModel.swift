@@ -5,7 +5,28 @@ import Combine
 @MainActor
 final class QuestionDetailViewModel: ObservableObject {
     @Published var isAnalyzing = false
+    @Published var isTracingSource = false
     @Published var errorMessage: String?
+
+    typealias HasSearchConfiguration = (AppSettings) -> Bool
+    typealias TraceSource = (String, [String], QuestionSubtype?, AppSettings) async throws -> SourceTraceResult
+
+    private let hasSearchConfiguration: HasSearchConfiguration
+    private let traceSource: TraceSource
+
+    init(
+        hasSearchConfiguration: @escaping HasSearchConfiguration = { $0.hasBaiduSearchAPIKey },
+        traceSource: @escaping TraceSource = { stem, options, subtype, settings in
+            try await settings.makeSourceTracingService().trace(
+                stem: stem,
+                options: options,
+                aiSubtype: subtype
+            )
+        }
+    ) {
+        self.hasSearchConfiguration = hasSearchConfiguration
+        self.traceSource = traceSource
+    }
 
     /// 重新进行 AI 分析
     func reanalyze(record: QuestionRecord, settings: AppSettings, storage: StorageService) async {
@@ -22,6 +43,30 @@ final class QuestionDetailViewModel: ObservableObject {
             record.apply(result, rawText: raw)
             storage.save()
         } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func retrace(record: QuestionRecord, settings: AppSettings, storage: StorageService) async {
+        guard hasSearchConfiguration(settings) else {
+            errorMessage = BaiduWebSearchError.missingAPIKey.errorDescription
+            return
+        }
+        let options = record.options.map(\.text)
+        guard SourceTraceEngine.isCloze(stem: record.questionStem, options: options, aiSubtype: nil) else {
+            errorMessage = "仅选词填空题支持文章来源溯源。"
+            return
+        }
+
+        isTracingSource = true
+        errorMessage = nil
+        defer { isTracingSource = false }
+        do {
+            let result = try await traceSource(record.questionStem, options, nil, settings)
+            record.applySourceTrace(result)
+            storage.save()
+        } catch {
+            // 保留已有结果，避免临时网络错误覆盖之前的溯源证据。
             errorMessage = error.localizedDescription
         }
     }

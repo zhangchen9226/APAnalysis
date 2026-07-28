@@ -30,6 +30,7 @@ struct QuestionDetailView: View {
 
                 questionCard
                 answerCard
+                if shouldShowSourceTrace { sourceTraceCard }
                 if record.hasAIAnalysis { aiCard } else { aiPlaceholder }
                 if !similarRecords.isEmpty { similarCard }
                 reviewCard
@@ -50,6 +51,11 @@ struct QuestionDetailView: View {
                     Button {
                         Task { await vm.reanalyze(record: record, settings: settings, storage: storage) }
                     } label: { Label("重新 AI 分析", systemImage: "sparkles") }
+                    if shouldShowSourceTrace {
+                        Button {
+                            Task { await vm.retrace(record: record, settings: settings, storage: storage) }
+                        } label: { Label("重新溯源", systemImage: "magnifyingglass") }
+                    }
                     Divider()
                     Button(role: .destructive) { showDeleteConfirm = true } label: {
                         Label("删除", systemImage: "trash")
@@ -68,6 +74,112 @@ struct QuestionDetailView: View {
                 dismiss()
             }
         }
+    }
+
+    private var shouldShowSourceTrace: Bool {
+        SourceTraceEngine.isCloze(
+            stem: record.questionStem,
+            options: record.options.map(\.text),
+            aiSubtype: nil
+        ) || ![SourceTraceStatus.pending, .notApplicable].contains(record.sourceTraceResult.status)
+    }
+
+    private var sourceTraceCard: some View {
+        let result = record.sourceTraceResult
+        return CardContainer {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("文章来源溯源", systemImage: "doc.text.magnifyingglass")
+                    .font(.headline)
+                    .foregroundStyle(.blue)
+
+                sourceTraceSummary(result)
+
+                if !result.evidence.isEmpty {
+                    Text(result.evidence)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
+                if !result.candidates.isEmpty {
+                    DisclosureGroup("查看已核验候选（\(result.candidates.count)）") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(result.candidates) { candidate in
+                                candidateRow(candidate)
+                                if candidate.id != result.candidates.last?.id { Divider() }
+                            }
+                        }
+                        .padding(.top, 8)
+                    }
+                }
+
+                Button {
+                    Task { await vm.retrace(record: record, settings: settings, storage: storage) }
+                } label: {
+                    if vm.isTracingSource {
+                        HStack { ProgressView(); Text("正在重新溯源…") }
+                    } else {
+                        Label("重新溯源", systemImage: "arrow.clockwise")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(vm.isTracingSource)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sourceTraceSummary(_ result: SourceTraceResult) -> some View {
+        switch result.status {
+        case .confirmed:
+            Label("已确认原始发表页 · 置信度 \(Int(result.confidence * 100))%", systemImage: "checkmark.seal.fill")
+                .foregroundStyle(.green)
+            if let url = URL(string: result.sourceURL) {
+                Link(destination: url) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(result.sourceTitle).font(.subheadline.weight(.semibold))
+                        Text([result.sourceSiteName, result.sourcePublishedAtText]
+                            .filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.caption)
+                    }
+                }
+            }
+        case .unconfirmed:
+            Label("证据不足，暂不确认原文", systemImage: "questionmark.circle")
+                .foregroundStyle(.orange)
+        case .missingConfiguration:
+            Label("未配置百度搜索 API Key", systemImage: "key")
+                .foregroundStyle(.orange)
+        case .failed:
+            Label("上次溯源失败，可重新尝试", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+        case .tracing:
+            HStack { ProgressView(); Text("正在核验来源…") }
+        case .pending:
+            Text("尚未进行文章来源溯源").foregroundStyle(.secondary)
+        case .notApplicable:
+            EmptyView()
+        }
+    }
+
+    private func candidateRow(_ candidate: SourceCandidate) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let url = URL(string: candidate.url) {
+                Link(candidate.title, destination: url)
+                    .font(.callout.weight(.semibold))
+            } else {
+                Text(candidate.title).font(.callout.weight(.semibold))
+            }
+            Text([candidate.siteName, candidate.publishedAtText]
+                .filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if !candidate.exclusionReason.isEmpty {
+                Label(candidate.exclusionReason, systemImage: "xmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 题目卡片
