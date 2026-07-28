@@ -43,6 +43,8 @@ final class QuestionDraft: ObservableObject, Identifiable {
     @Published var difficulty = 3
     @Published var tags: [String] = []
     @Published var recognitionState: RecognitionState = .pending
+    @Published var questionSubtype: QuestionSubtype?
+    @Published var sourceTraceResult = SourceTraceResult(status: .pending)
 
     init(image: PlatformImage) {
         self.image = image
@@ -57,7 +59,7 @@ final class QuestionDraft: ObservableObject, Identifiable {
         if let data = PlatformImageBridge.jpegData(image, compressionQuality: 0.7) {
             fileName = ImageFileStorage.shared.save(data: data)
         }
-        return QuestionRecord(
+        let record = QuestionRecord(
             imageFileName: fileName,
             ocrRawText: ocrRawText,
             questionStem: questionStem.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -73,6 +75,8 @@ final class QuestionDraft: ObservableObject, Identifiable {
             difficulty: difficulty,
             tags: tags
         )
+        record.applySourceTrace(sourceTraceResult)
+        return record
     }
 }
 
@@ -83,6 +87,8 @@ final class AddQuestionViewModel: ObservableObject {
     typealias RecognizeText = (PlatformImage) async throws -> String
     typealias StructureQuestion = (String, AppSettings) async throws -> VisionOCRResult
     typealias AnalyzeQuestion = (QuestionRecord, AppSettings) async throws -> (AIAnalysisResult, String)
+    typealias HasSearchConfiguration = (AppSettings) -> Bool
+    typealias TraceSource = (String, [String], QuestionSubtype?, AppSettings) async throws -> SourceTraceResult
 
     @Published var drafts: [QuestionDraft] = []
     @Published var isRecognizingBatch = false
@@ -94,6 +100,8 @@ final class AddQuestionViewModel: ObservableObject {
     private let recognizeText: RecognizeText
     private let structureQuestion: StructureQuestion
     private let analyzeQuestion: AnalyzeQuestion
+    private let hasSearchConfiguration: HasSearchConfiguration
+    private let traceSource: TraceSource
     private var draftSubscriptions: [UUID: AnyCancellable] = [:]
 
     init(
@@ -106,12 +114,22 @@ final class AddQuestionViewModel: ObservableObject {
                 model: settings.modelName
             )
         },
+        hasSearchConfiguration: @escaping HasSearchConfiguration = { $0.hasBaiduSearchAPIKey },
+        traceSource: @escaping TraceSource = { stem, options, subtype, settings in
+            try await settings.makeSourceTracingService().trace(
+                stem: stem,
+                options: options,
+                aiSubtype: subtype
+            )
+        },
         analyzeQuestion: @escaping AnalyzeQuestion = { record, settings in
             try await settings.makeDeepSeekService().analyzeQuestion(record: record)
         }
     ) {
         self.recognizeText = recognizeText
         self.structureQuestion = structureQuestion
+        self.hasSearchConfiguration = hasSearchConfiguration
+        self.traceSource = traceSource
         self.analyzeQuestion = analyzeQuestion
     }
 
@@ -169,9 +187,47 @@ final class AddQuestionViewModel: ObservableObject {
             draft.optionC = result.optionC
             draft.optionD = result.optionD
             draft.optionE = result.optionE ?? ""
+            draft.questionSubtype = result.questionSubtype
             draft.recognitionState = .recognized
+            await traceIfNeeded(draft: draft, settings: settings)
         } catch {
             draft.recognitionState = .failed(error.localizedDescription)
+        }
+    }
+
+    private func traceIfNeeded(draft: QuestionDraft, settings: AppSettings) async {
+        let options = [draft.optionA, draft.optionB, draft.optionC, draft.optionD, draft.optionE]
+        guard SourceTraceEngine.isCloze(
+            stem: draft.questionStem,
+            options: options,
+            aiSubtype: draft.questionSubtype
+        ) else {
+            draft.sourceTraceResult = SourceTraceResult(status: .notApplicable, checkedAt: .now)
+            return
+        }
+        guard hasSearchConfiguration(settings) else {
+            draft.sourceTraceResult = SourceTraceResult(
+                status: .missingConfiguration,
+                evidence: "尚未配置百度千帆搜索 API Key。",
+                checkedAt: .now
+            )
+            return
+        }
+
+        draft.sourceTraceResult = SourceTraceResult(status: .tracing)
+        do {
+            draft.sourceTraceResult = try await traceSource(
+                draft.questionStem,
+                options,
+                draft.questionSubtype,
+                settings
+            )
+        } catch {
+            draft.sourceTraceResult = SourceTraceResult(
+                status: .failed,
+                evidence: "溯源请求失败，可在题目详情页重试。",
+                checkedAt: .now
+            )
         }
     }
 

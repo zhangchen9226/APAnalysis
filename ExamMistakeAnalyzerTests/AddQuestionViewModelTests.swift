@@ -11,6 +11,15 @@ final class AddQuestionViewModelTests: XCTestCase {
         return try! JSONDecoder().decode(VisionOCRResult.self, from: Data(json.utf8))
     }
 
+    private func clozeResult() -> VisionOCRResult {
+        let json = """
+        {"stem":"依次填入画横线部分最恰当的一项：基层治理要深入一线倾听群众声音，才能让公共服务更加精准有效。____",
+         "optionA":"精准","optionB":"精细","optionC":"精确","optionD":"精密",
+         "questionSubtype":"cloze","rawText":"原文"}
+        """
+        return try! JSONDecoder().decode(VisionOCRResult.self, from: Data(json.utf8))
+    }
+
     func testDraftsKeepIndependentFieldsAndInputOrder() {
         let first = PlatformImage()
         let second = PlatformImage()
@@ -148,5 +157,71 @@ final class AddQuestionViewModelTests: XCTestCase {
         XCTAssertEqual(summary.failureCount, 1)
         XCTAssertEqual(records[0].aiAnalysis, "分析-题目1")
         XCTAssertEqual(records[2].aiAnalysis, "分析-题目3")
+    }
+
+    func testRecognizedClozeAutomaticallyTracesAndPersistsResult() async {
+        var traceCalls = 0
+        let traced = SourceTraceResult(
+            status: .confirmed,
+            sourceTitle: "原文",
+            sourceURL: "https://example.com/original",
+            checkedAt: .now
+        )
+        let vm = AddQuestionViewModel(
+            recognizeText: { _ in "OCR" },
+            structureQuestion: { [self] _, _ in clozeResult() },
+            hasSearchConfiguration: { _ in true },
+            traceSource: { _, _, subtype, _ in
+                traceCalls += 1
+                XCTAssertEqual(subtype, .cloze)
+                return traced
+            }
+        )
+        vm.addImages([PlatformImage()])
+
+        await vm.recognize(draft: vm.drafts[0], settings: AppSettings())
+        let record = vm.drafts[0].buildRecord()
+
+        XCTAssertEqual(traceCalls, 1)
+        XCTAssertEqual(vm.drafts[0].recognitionState, .recognized)
+        XCTAssertEqual(vm.drafts[0].sourceTraceResult, traced)
+        XCTAssertEqual(record.sourceTraceResult, traced)
+    }
+
+    func testMissingSearchConfigurationDoesNotFailRecognition() async {
+        var traceCalls = 0
+        let vm = AddQuestionViewModel(
+            recognizeText: { _ in "OCR" },
+            structureQuestion: { [self] _, _ in clozeResult() },
+            hasSearchConfiguration: { _ in false },
+            traceSource: { _, _, _, _ in
+                traceCalls += 1
+                return SourceTraceResult(status: .confirmed)
+            }
+        )
+        vm.addImages([PlatformImage()])
+
+        await vm.recognize(draft: vm.drafts[0], settings: AppSettings())
+
+        XCTAssertEqual(traceCalls, 0)
+        XCTAssertEqual(vm.drafts[0].recognitionState, .recognized)
+        XCTAssertEqual(vm.drafts[0].sourceTraceResult.status, .missingConfiguration)
+    }
+
+    func testTraceFailureDoesNotFailRecognitionOrSaving() async {
+        struct TraceFailure: Error {}
+        let vm = AddQuestionViewModel(
+            recognizeText: { _ in "OCR" },
+            structureQuestion: { [self] _, _ in clozeResult() },
+            hasSearchConfiguration: { _ in true },
+            traceSource: { _, _, _, _ in throw TraceFailure() }
+        )
+        vm.addImages([PlatformImage()])
+
+        await vm.recognize(draft: vm.drafts[0], settings: AppSettings())
+
+        XCTAssertEqual(vm.drafts[0].recognitionState, .recognized)
+        XCTAssertEqual(vm.drafts[0].sourceTraceResult.status, .failed)
+        XCTAssertNotNil(vm.makeRecordsForSaving())
     }
 }
