@@ -1,5 +1,16 @@
 import Foundation
 
+enum SourceTracingError: LocalizedError {
+    case assessmentFailed([SourceCandidate])
+
+    var errorDescription: String? {
+        switch self {
+        case .assessmentFailed:
+            return "已找到候选网页，但 AI 核验失败，请稍后重试。"
+        }
+    }
+}
+
 final class SourceTracingService {
     typealias Search = (String) async throws -> [SourceCandidate]
     typealias Assess = (String, [SourceCandidate]) async throws -> SourceAssessment
@@ -55,12 +66,7 @@ final class SourceTracingService {
                 candidates: assessmentCandidates
             )
         } catch {
-            return SourceTraceResult(
-                status: .unconfirmed,
-                evidence: "已找到候选网页，但 AI 核验失败；请在详情页查看候选或稍后重试。",
-                candidates: assessmentCandidates,
-                checkedAt: .now
-            )
+            throw SourceTracingError.assessmentFailed(assessmentCandidates)
         }
     }
 }

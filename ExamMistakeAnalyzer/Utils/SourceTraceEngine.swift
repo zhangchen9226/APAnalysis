@@ -7,6 +7,9 @@ enum SourceTraceEngine {
     private static let repostSignals = [
         "转载", "转自", "来源：", "来源:", "原载于", "摘自"
     ]
+    private static let questionBankURLSignals = [
+        "tiku", "shiti", "kaoshi", "exam", "question", "daan", "quiz"
+    ]
     private static let trackingQueryNames = [
         "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
         "spm", "from", "source"
@@ -17,10 +20,6 @@ enum SourceTraceEngine {
         options: [String],
         aiSubtype: QuestionSubtype?
     ) -> Bool {
-        if let aiSubtype {
-            return aiSubtype == .cloze
-        }
-
         let hasInstruction = [
             "依次填入", "填入画横线", "填入划横线", "填入空缺", "最恰当的一项"
         ].contains(where: stem.contains)
@@ -33,6 +32,10 @@ enum SourceTraceEngine {
         let optionsLookLikeWords = compactOptions.count >= 3
             && compactOptions.allSatisfy { $0.count <= 32 }
 
+        if aiSubtype == .other { return false }
+        if aiSubtype == .cloze {
+            return optionsLookLikeWords && (hasInstruction || hasBlank)
+        }
         return hasInstruction && hasBlank && optionsLookLikeWords
     }
 
@@ -101,7 +104,9 @@ enum SourceTraceEngine {
                 return nil
             }
             let searchable = input.title + input.siteName + input.snippet
-            guard !questionBankSignals.contains(where: searchable.contains) else {
+            let urlText = url.lowercased()
+            guard !questionBankSignals.contains(where: searchable.contains),
+                  !questionBankURLSignals.contains(where: urlText.contains) else {
                 return nil
             }
 

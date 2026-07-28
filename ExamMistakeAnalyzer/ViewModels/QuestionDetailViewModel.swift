@@ -66,7 +66,7 @@ final class QuestionDetailViewModel: ObservableObject {
             record.applySourceTrace(result)
             storage.save()
         } catch {
-            // 保留已有结果，避免临时网络错误覆盖之前的溯源证据。
+            // 搜索或 AI 核验错误都保留已有结果，避免临时故障覆盖之前的溯源证据。
             errorMessage = error.localizedDescription
         }
     }

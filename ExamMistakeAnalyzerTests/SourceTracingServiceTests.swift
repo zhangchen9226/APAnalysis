@@ -104,7 +104,7 @@ final class SourceTracingServiceTests: XCTestCase {
         }
     }
 
-    func testAssessmentFailureKeepsRankedCandidatesAsUnconfirmed() async throws {
+    func testAssessmentFailureCarriesRankedCandidatesForCallerFallback() async {
         struct AssessmentFailure: Error {}
         let candidate = SourceCandidate(
             title: "候选报道",
@@ -118,15 +118,18 @@ final class SourceTracingServiceTests: XCTestCase {
             assess: { _, _ in throw AssessmentFailure() }
         )
 
-        let result = try await service.trace(
-            stem: stem,
-            options: ["精准", "精细", "精确", "精密"],
-            aiSubtype: .cloze
-        )
-
-        XCTAssertEqual(result.status, .unconfirmed)
-        XCTAssertEqual(result.candidates.map(\.url), ["https://example.com/article"])
-        XCTAssertTrue(result.evidence.contains("AI 核验失败"))
+        do {
+            _ = try await service.trace(
+                stem: stem,
+                options: ["精准", "精细", "精确", "精密"],
+                aiSubtype: .cloze
+            )
+            XCTFail("Expected assessment failure")
+        } catch SourceTracingError.assessmentFailed(let candidates) {
+            XCTAssertEqual(candidates.map(\.url), ["https://example.com/article"])
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
     }
 
     private static let unconfirmedAssessment = SourceAssessment(

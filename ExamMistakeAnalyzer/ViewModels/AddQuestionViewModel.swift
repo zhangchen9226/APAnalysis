@@ -197,7 +197,8 @@ final class AddQuestionViewModel: ObservableObject {
 
     private func traceIfNeeded(draft: QuestionDraft, settings: AppSettings) async {
         let options = [draft.optionA, draft.optionB, draft.optionC, draft.optionD, draft.optionE]
-        guard SourceTraceEngine.isCloze(
+        guard draft.questionType == .yuyan,
+              SourceTraceEngine.isCloze(
             stem: draft.questionStem,
             options: options,
             aiSubtype: draft.questionSubtype
@@ -221,6 +222,13 @@ final class AddQuestionViewModel: ObservableObject {
                 options,
                 draft.questionSubtype,
                 settings
+            )
+        } catch SourceTracingError.assessmentFailed(let candidates) {
+            draft.sourceTraceResult = SourceTraceResult(
+                status: .unconfirmed,
+                evidence: "已找到候选网页，但 AI 核验失败；可在详情页查看候选或稍后重试。",
+                candidates: candidates,
+                checkedAt: .now
             )
         } catch {
             draft.sourceTraceResult = SourceTraceResult(

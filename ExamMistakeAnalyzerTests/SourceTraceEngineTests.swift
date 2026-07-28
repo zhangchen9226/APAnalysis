@@ -19,7 +19,7 @@ final class SourceTraceEngineTests: XCTestCase {
 
     func testAISubtypeOverridesFallbackHeuristic() {
         XCTAssertTrue(SourceTraceEngine.isCloze(
-            stem: "没有显式横线的 OCR 文字",
+            stem: "依次填入下列文段中最恰当的词语，OCR 未识别出横线",
             options: ["传承", "延续", "传播", "继承"],
             aiSubtype: .cloze
         ))
@@ -52,10 +52,10 @@ final class SourceTraceEngineTests: XCTestCase {
         let passage = "文化需要不断创新才能保持活力并形成面向未来的公共表达方式"
         let candidates = [
             SourceCandidate(
-                title: "公务员考试每日一题",
-                url: "https://exam.example.com/1",
-                siteName: "题库",
-                snippet: "\(passage) 答案解析",
+                title: "文化活力",
+                url: "https://exam.example.com/tiku/1",
+                siteName: "学习平台",
+                snippet: passage,
                 publishedAtText: "2024-01-01"
             ),
             SourceCandidate(

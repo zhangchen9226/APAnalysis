@@ -227,6 +227,26 @@ final class AddQuestionViewModelTests: XCTestCase {
         XCTAssertEqual(vm.drafts[0].sourceTraceResult.status, .notApplicable)
     }
 
+    func testManualNonLanguageTypeDisablesAutomaticTrace() async {
+        var traceCalls = 0
+        let vm = AddQuestionViewModel(
+            recognizeText: { _ in "OCR" },
+            structureQuestion: { [self] _, _ in clozeResult() },
+            hasSearchConfiguration: { _ in true },
+            traceSource: { _, _, _, _ in
+                traceCalls += 1
+                return SourceTraceResult(status: .confirmed)
+            }
+        )
+        vm.addImages([PlatformImage()])
+        vm.drafts[0].questionType = .panduan
+
+        await vm.recognize(draft: vm.drafts[0], settings: AppSettings())
+
+        XCTAssertEqual(traceCalls, 0)
+        XCTAssertEqual(vm.drafts[0].sourceTraceResult.status, .notApplicable)
+    }
+
     func testTraceFailureDoesNotFailRecognitionOrSaving() async {
         struct TraceFailure: Error {}
         let vm = AddQuestionViewModel(
