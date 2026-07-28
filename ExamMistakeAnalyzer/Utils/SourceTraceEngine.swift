@@ -151,7 +151,7 @@ enum SourceTraceEngine {
             return SourceTraceResult(
                 status: .unconfirmed,
                 confidence: max(0, min(assessment.confidence, 1)),
-                evidence: assessment.evidence,
+                evidence: assessmentEvidence(assessment),
                 candidates: candidates,
                 checkedAt: .now
             )
@@ -164,10 +164,19 @@ enum SourceTraceEngine {
             sourceSiteName: selected.siteName,
             sourcePublishedAtText: selected.publishedAtText,
             confidence: max(0, min(assessment.confidence, 1)),
-            evidence: assessment.evidence,
+            evidence: assessmentEvidence(assessment),
             candidates: candidates,
             checkedAt: .now
         )
+    }
+
+    private static func assessmentEvidence(_ assessment: SourceAssessment) -> String {
+        [
+            assessment.evidence,
+            assessment.rejectionSummary.isEmpty ? "" : "排除说明：\(assessment.rejectionSummary)"
+        ]
+        .filter { !$0.isEmpty }
+        .joined(separator: "\n")
     }
 
     private static func matchingPassages(for stem: String) -> [String] {

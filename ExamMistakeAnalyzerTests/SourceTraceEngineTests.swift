@@ -140,5 +140,6 @@ final class SourceTraceEngineTests: XCTestCase {
         XCTAssertEqual(result.sourceURL, candidate.url)
         XCTAssertEqual(result.sourceTitle, candidate.title)
         XCTAssertEqual(result.candidates, [candidate])
+        XCTAssertTrue(result.evidence.contains("其他候选发布时间更晚"))
     }
 }

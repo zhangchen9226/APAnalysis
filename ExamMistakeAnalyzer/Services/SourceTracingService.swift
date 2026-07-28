@@ -48,10 +48,19 @@ final class SourceTracingService {
         }
 
         let assessmentCandidates = Array(ranked.prefix(5))
-        let assessment = try await assess(stem, assessmentCandidates)
-        return SourceTraceEngine.validatedResult(
-            assessment: assessment,
-            candidates: assessmentCandidates
-        )
+        do {
+            let assessment = try await assess(stem, assessmentCandidates)
+            return SourceTraceEngine.validatedResult(
+                assessment: assessment,
+                candidates: assessmentCandidates
+            )
+        } catch {
+            return SourceTraceResult(
+                status: .unconfirmed,
+                evidence: "已找到候选网页，但 AI 核验失败；请在详情页查看候选或稍后重试。",
+                candidates: assessmentCandidates,
+                checkedAt: .now
+            )
+        }
     }
 }

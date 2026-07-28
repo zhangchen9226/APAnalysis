@@ -208,6 +208,25 @@ final class AddQuestionViewModelTests: XCTestCase {
         XCTAssertEqual(vm.drafts[0].sourceTraceResult.status, .missingConfiguration)
     }
 
+    func testOrdinaryRecognitionMakesNoSourceTraceCall() async {
+        var traceCalls = 0
+        let vm = AddQuestionViewModel(
+            recognizeText: { _ in "OCR" },
+            structureQuestion: { [self] _, _ in result(stem: "这段文字意在说明什么？") },
+            hasSearchConfiguration: { _ in true },
+            traceSource: { _, _, _, _ in
+                traceCalls += 1
+                return SourceTraceResult(status: .confirmed)
+            }
+        )
+        vm.addImages([PlatformImage()])
+
+        await vm.recognize(draft: vm.drafts[0], settings: AppSettings())
+
+        XCTAssertEqual(traceCalls, 0)
+        XCTAssertEqual(vm.drafts[0].sourceTraceResult.status, .notApplicable)
+    }
+
     func testTraceFailureDoesNotFailRecognitionOrSaving() async {
         struct TraceFailure: Error {}
         let vm = AddQuestionViewModel(
