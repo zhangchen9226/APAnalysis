@@ -234,7 +234,7 @@ final class QuestionDetailViewModel: ObservableObject {
             expandedSections.insert(section.rawValue)
             if analysisMode == .v2,
                analysisState == .coreReady,
-               !hasContent(section, in: currentAnalysis),
+               !hasContent(section),
                let record {
                 Task {
                     await loadDetails(record: record, storage: storage, settings: settings)
