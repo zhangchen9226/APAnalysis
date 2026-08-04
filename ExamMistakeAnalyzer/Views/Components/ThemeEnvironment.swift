@@ -71,14 +71,14 @@ extension Color {
         var green: CGFloat = 0
         var blue: CGFloat = 0
         var alpha: CGFloat = 0
-        UIColor(self).getRed(&red, &green, &blue, &alpha)
+        UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
         return (Double(red * 255), Double(green * 255), Double(blue * 255), Double(alpha))
         #else
         var red: CGFloat = 0
         var green: CGFloat = 0
         var blue: CGFloat = 0
         var alpha: CGFloat = 0
-        NSColor(self).usingColorSpace(.sRGB)?.getRed(&red, &green, &blue, &alpha)
+        NSColor(self).usingColorSpace(.sRGB)?.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
         return (Double(red * 255), Double(green * 255), Double(blue * 255), Double(alpha))
         #endif
     }

@@ -212,12 +212,14 @@ struct AddQuestionView: View {
     }
 
     private func pickFiles() {
+        #if os(macOS)
         let images: [PlatformImage] = MacFilePanels.pickFiles(contentTypes: [.image])
             .compactMap { url -> PlatformImage? in
                 guard let data = try? Data(contentsOf: url) else { return nil }
                 return PlatformImage(data: data)
             }
         appendImages(images)
+        #endif
     }
 
     private func pasteImages() {

@@ -15,6 +15,7 @@ struct EditQuestionView: View {
     private let answerOptions = ["A", "B", "C", "D", "E"]
 
     var body: some View {
+        Group {
         #if os(macOS)
         VStack(spacing: 0) {
             HStack {
@@ -64,6 +65,7 @@ struct EditQuestionView: View {
                 }
         }
         #endif
+        }
         .onAppear {
             if original == nil { original = QuestionEditSnapshot(record: record) }
         }
