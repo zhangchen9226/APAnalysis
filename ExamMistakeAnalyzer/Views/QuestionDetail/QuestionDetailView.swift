@@ -49,7 +49,7 @@ struct QuestionDetailView: View {
                 Menu {
                     Button { showEdit = true } label: { Label("编辑", systemImage: "pencil") }
                     Button {
-                        Task { await vm.reanalyze(record: record, settings: settings, storage: storage) }
+                        Task { await vm.reanalyze(record: record, storage: storage, settings: settings) }
                     } label: { Label("重新 AI 分析", systemImage: "sparkles") }
                     if shouldShowSourceTrace {
                         Button {
@@ -243,8 +243,9 @@ struct QuestionDetailView: View {
                 Label("AI 分析", systemImage: "sparkles")
                     .font(.headline).foregroundStyle(.purple)
 
-                // 若有结构化结果分块展示；否则展示原始文本
-                if hasStructured {
+                if let v2 = record.analysisV2 {
+                    v2AnalysisCard(v2)
+                } else if hasStructured {
                     InfoBlock(title: "错误类型", systemImage: "exclamationmark.triangle", content: record.errorType, tint: .red)
                     InfoBlock(title: "思维漏洞", systemImage: "brain.head.profile", content: record.thinkingBug, tint: .orange)
                     InfoBlock(title: "涉及知识点", systemImage: "book", content: record.knowledgePoint, tint: .blue)
@@ -268,7 +269,129 @@ struct QuestionDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if vm.isAnalyzing { ProgressView("分析中…") }
+                if vm.analysisState == .loadingCore {
+                    HStack(spacing: 8) { ProgressView(); Text("生成核心分析…") }
+                } else if vm.analysisState == .loadingDetails {
+                    HStack(spacing: 8) { ProgressView(); Text("生成完整解析…") }
+                }
+
+                if vm.analysisState == .degraded {
+                    HStack(spacing: 12) {
+                        Label(vm.errorMessage ?? "分析未通过校验", systemImage: "exclamationmark.triangle")
+                            .font(.callout)
+                            .foregroundStyle(.orange)
+                        Spacer()
+                        Button("重试") {
+                            Task {
+                                await vm.reanalyze(record: record, storage: storage, settings: settings)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
+    }
+
+    private func v2AnalysisCard(_ analysis: AIAnalysisV2) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            AnalysisSummaryCard(analysis: analysis)
+
+            ExpandableAnalysisSection(
+                title: "解题步骤",
+                systemImage: "list.number",
+                identifier: "analysis.expand.solution",
+                isExpanded: Binding(
+                    get: { vm.isExpanded(.solution) },
+                    set: { _ in vm.toggle(.solution, record: record, storage: storage, settings: settings) }
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !analysis.solution.key.isEmpty {
+                        Text(analysis.solution.key)
+                            .font(.callout.weight(.medium))
+                    }
+                    ForEach(analysis.solution.steps.indices, id: \.self) { index in
+                        Label(analysis.solution.steps[index], systemImage: "arrow.right")
+                            .font(.callout)
+                    }
+                }
+            }
+
+            ExpandableAnalysisSection(
+                title: "选项分析",
+                systemImage: "checklist",
+                identifier: "analysis.expand.options",
+                isExpanded: Binding(
+                    get: { vm.isExpanded(.otherOptions) },
+                    set: { _ in vm.toggle(.otherOptions, record: record, storage: storage, settings: settings) }
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(analysis.optionNotes, id: \.option) { note in
+                        Label(
+                            "\(note.option)：\(note.reason)",
+                            systemImage: note.verdict == .correct ? "checkmark.circle.fill" : "xmark.circle.fill"
+                        )
+                        .font(.callout)
+                        .foregroundStyle(note.verdict == .correct ? Color.green : Color.red)
+                    }
+                }
+            }
+
+            ExpandableAnalysisSection(
+                title: "知识点与陷阱",
+                systemImage: "lightbulb",
+                identifier: "analysis.expand.knowledge",
+                isExpanded: Binding(
+                    get: { vm.isExpanded(.knowledge) },
+                    set: { _ in vm.toggle(.knowledge, record: record, storage: storage, settings: settings) }
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !analysis.knowledgeTags.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(analysis.knowledgeTags, id: \.self) {
+                                    TagChip(text: $0)
+                                }
+                            }
+                        }
+                    }
+                    if !analysis.trap.isEmpty {
+                        Label(analysis.trap, systemImage: "exclamationmark.shield.fill")
+                            .font(.callout)
+                            .foregroundStyle(.pink)
+                    }
+                }
+            }
+
+            if analysis.actions.count > 1 {
+                let extraActions = Array(analysis.actions.dropFirst())
+                ExpandableAnalysisSection(
+                    title: "更多行动",
+                    systemImage: "figure.run",
+                    identifier: "analysis.expand.actions",
+                    isExpanded: Binding(
+                        get: { vm.isExpanded(.trap) },
+                        set: { _ in vm.toggle(.trap, record: record, storage: storage, settings: settings) }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(extraActions.indices, id: \.self) { index in
+                            let action = extraActions[index]
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(action.action).font(.callout.weight(.medium))
+                                if !action.trigger.isEmpty {
+                                    Text("触发：\(action.trigger)").font(.caption).foregroundStyle(.secondary)
+                                }
+                                if !action.check.isEmpty {
+                                    Text("自检：\(action.check)").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -329,7 +452,7 @@ struct QuestionDetailView: View {
             VStack(spacing: 12) {
                 Text("还没有 AI 分析").font(.subheadline).foregroundStyle(.secondary)
                 Button {
-                    Task { await vm.reanalyze(record: record, settings: settings, storage: storage) }
+                    Task { await vm.reanalyze(record: record, storage: storage, settings: settings) }
                 } label: {
                     if vm.isAnalyzing {
                         HStack { ProgressView(); Text("分析中…") }

@@ -4,8 +4,11 @@ import SwiftData
 @MainActor
 final class WeaknessDrillViewModel: ObservableObject {
     @Published var practiceContent: String = ""
+    @Published var questions: [PracticeQuestionV2] = []
     @Published var isLoading = false
     @Published var errorMessage: String?
+    private var selections: [String: String] = [:]
+    private var submittedIDs: Set<String> = []
 
     func generate(records: [QuestionRecord], settings: AppSettings) async {
         guard !records.isEmpty else {
@@ -23,6 +26,43 @@ final class WeaknessDrillViewModel: ObservableObject {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// 生成结构化练习题（一题一卡，答案提交前隐藏）。
+    func generateV2(records: [QuestionRecord], settings: AppSettings) async {
+        guard !records.isEmpty else {
+            errorMessage = "没有错题数据，无法分析薄弱环节"
+            return
+        }
+        let summary = buildWeaknessSummary(records)
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let service = settings.makeDeepSeekService()
+            questions = try await service.generatePracticeQuestionsV2(weaknessSummary: summary)
+            selections = [:]
+            submittedIDs = []
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func selection(for question: PracticeQuestionV2) -> String? {
+        selections[question.id]
+    }
+
+    func choose(option: String, for question: PracticeQuestionV2) {
+        selections[question.id] = option
+    }
+
+    func submit(question: PracticeQuestionV2) {
+        submittedIDs.insert(question.id)
+    }
+
+    func visibleAnswer(for question: PracticeQuestionV2) -> String? {
+        submittedIDs.contains(question.id) ? question.correctAnswer : nil
     }
 
     // ponytail: reuses the same freq pattern as PeriodicReviewViewModel; extract if a third caller appears
@@ -110,6 +150,9 @@ struct WeaknessDrillView: View {
                     if !vm.practiceContent.isEmpty {
                         practiceCard
                     }
+                    if !vm.questions.isEmpty {
+                        questionsCard
+                    }
                 }
                 .padding()
             }
@@ -133,7 +176,7 @@ struct WeaknessDrillView: View {
 
     private var generateButton: some View {
         Button {
-            Task { await vm.generate(records: records, settings: settings) }
+            Task { await vm.generateV2(records: records, settings: settings) }
         } label: {
             Label("生成针对性练习题", systemImage: "sparkles")
                 .frame(maxWidth: .infinity)
@@ -152,7 +195,7 @@ struct WeaknessDrillView: View {
                         .font(.headline).foregroundStyle(.teal)
                     Spacer()
                     Button {
-                        Task { await vm.generate(records: records, settings: settings) }
+                        Task { await vm.generateV2(records: records, settings: settings) }
                     } label: {
                         Label("换一批", systemImage: "arrow.triangle.2.circlepath")
                             .font(.caption)
@@ -163,6 +206,91 @@ struct WeaknessDrillView: View {
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
+            }
+        }
+    }
+
+    private var questionsCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Label("练习题", systemImage: "doc.text")
+                    .font(.headline)
+                    .foregroundStyle(.teal)
+                Spacer()
+                Button {
+                    Task { await vm.generateV2(records: records, settings: settings) }
+                } label: {
+                    Label("换一批", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption)
+                }
+                .disabled(vm.isLoading)
+            }
+            ForEach(vm.questions) { question in
+                let index = vm.questions.firstIndex { $0.id == question.id } ?? 0
+                questionCard(question, index: index)
+            }
+        }
+    }
+
+    private func questionCard(_ question: PracticeQuestionV2, index: Int) -> some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("第 \(index + 1) 题 · 目标错因：\(question.targetErrorCode)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("practice.question.\(index)")
+
+                Text(question.stem)
+                    .font(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                ForEach(question.options, id: \.self) { option in
+                    Button {
+                        vm.choose(option: option, for: question)
+                    } label: {
+                        HStack {
+                            Text(option).font(.callout)
+                            Spacer()
+                            if vm.selection(for: question) == option {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(.blue)
+                            }
+                        }
+                        .padding(10)
+                        .background(
+                            vm.selection(for: question) == option
+                                ? Color.blue.opacity(0.15)
+                                : Color.platformTertiaryFill
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if let answer = vm.visibleAnswer(for: question) {
+                    HStack {
+                        Text("正确答案：\(answer)")
+                            .font(.callout.weight(.semibold))
+                        Spacer()
+                        Text(vm.selection(for: question) == answer ? "回答正确" : "回答错误")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(
+                                vm.selection(for: question) == answer ? Color.green : Color.red
+                            )
+                    }
+                    Text(question.explanation)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Button {
+                        vm.submit(question: question)
+                    } label: {
+                        Text("提交").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.teal)
+                    .disabled(vm.selection(for: question) == nil)
+                }
             }
         }
     }

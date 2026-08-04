@@ -127,7 +127,16 @@ struct ReviewView: View {
                 }
             }
 
-            if record.hasAIAnalysis {
+            if let v2 = record.analysisV2 {
+                CardContainer {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label("AI 分析", systemImage: "sparkles")
+                            .font(.headline)
+                            .foregroundStyle(.purple)
+                        AnalysisSummaryCard(analysis: v2)
+                    }
+                }
+            } else if record.hasAIAnalysis {
                 CardContainer {
                     VStack(alignment: .leading, spacing: 12) {
                         Label("AI 分析", systemImage: "sparkles").font(.headline).foregroundStyle(.purple)

@@ -471,6 +471,47 @@ final class DeepSeekService {
         return try? JSONDecoder().decode(AIAnalysisV2.self, from: data)
     }
 
+    /// 生成结构化阶段性复盘报告（V2，替代自由格式 Markdown 方法）。
+    func generatePeriodicReportV2(summary: String) async throws -> PeriodicReportV2 {
+        let content = try await freeformChat(
+            system: PromptBuilder.periodicReportV2System(),
+            user: PromptBuilder.periodicReportV2User(summary: summary),
+            temperature: 0.2,
+            responseFormat: .init(type: "json_object")
+        )
+        guard let json = Self.extractJSONObject(from: Self.stripCodeFence(content)),
+              let data = json.data(using: .utf8),
+              let report = try? JSONDecoder().decode(PeriodicReportV2.self, from: data) else {
+            throw DeepSeekError.decodingFailed("AI 未返回有效的结构化复盘报告 JSON")
+        }
+        return report.normalized
+    }
+
+    /// 生成结构化练习题（V2，一题一卡，答案隐藏）。
+    func generatePracticeQuestionsV2(weaknessSummary: String) async throws -> [PracticeQuestionV2] {
+        let content = try await freeformChat(
+            system: PromptBuilder.practiceQuestionsV2System(),
+            user: PromptBuilder.practiceQuestionsV2User(weaknessSummary: weaknessSummary),
+            temperature: 0.5,
+            responseFormat: .init(type: "json_object")
+        )
+        guard let json = Self.extractJSONObject(from: Self.stripCodeFence(content)),
+              let data = json.data(using: .utf8),
+              let wrapper = try? JSONDecoder().decode(PracticeQuestionSetV2.self, from: data) else {
+            throw DeepSeekError.decodingFailed("AI 未返回有效的练习题 JSON")
+        }
+        var seenIDs = Set<String>()
+        let valid = wrapper.questions.filter { question in
+            guard !question.stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !question.options.isEmpty,
+                  question.options.map(Self.optionLetter(of:)).contains(question.correctAnswer) else {
+                return false
+            }
+            return seenIDs.insert(question.id).inserted
+        }
+        return Array(valid.prefix(5))
+    }
+
     private static func stripCodeFence(_ text: String) -> String {
         var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.hasPrefix("```") {
@@ -488,6 +529,12 @@ final class DeepSeekService {
             return nil
         }
         return String(text[start...end])
+    }
+
+    private static func optionLetter(of option: String) -> String {
+        let trimmed = option.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first else { return "" }
+        return String(first)
     }
 }
 

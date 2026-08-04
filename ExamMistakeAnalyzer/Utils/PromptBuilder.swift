@@ -175,6 +175,56 @@ enum PromptBuilder {
         let letters = ["A", "B", "C", "D", "E", "F", "G"]
         return index < letters.count ? letters[index] : "?"
     }
+
+    // MARK: - 结构化报告 / 专项训练 V2
+
+    static func periodicReportV2System() -> String {
+        """
+        你是一个公考辅导老师。请把错题汇总转成结构化复盘报告，只返回一个 JSON 对象：
+        {
+          "schemaVersion": 2,
+          "periodLabel": "分析时段",
+          "sections": [
+            {"id": "overall", "title": "总体评估", "bullets": ["要点1", "要点2", "要点3"]}
+          ]
+        }
+        要求：
+        - section 的 id 必须是稳定英文标识，可取值：overall、weakness、errorPattern、improvement、strategy；
+        - 每个 section 的 bullets 1-3 条，每条一句，可执行；
+        - 不要输出 markdown 或额外文字。
+        """
+    }
+
+    static func periodicReportV2User(summary: String) -> String {
+        "【错题汇总】\n\(summary)\n\n请按 system 指定的 JSON 结构输出阶段性复盘报告。"
+    }
+
+    static func practiceQuestionsV2System() -> String {
+        """
+        你是公考命题老师。请针对考生的薄弱环节出最多 5 道练习题，只返回一个 JSON 对象：
+        {
+          "questions": [
+            {
+              "id": "q1",
+              "stem": "题干",
+              "options": ["A. 选项一", "B. 选项二", "C. 选项三", "D. 选项四"],
+              "correctAnswer": "B",
+              "userResponse": null,
+              "explanation": "解析（必须点名目标错因）",
+              "targetErrorCode": "关键词忽略"
+            }
+          ]
+        }
+        要求：
+        - correctAnswer 必须是 options 中选项的字母（A/B/C/D）；
+        - explanation 要说明正确思路并点名 targetErrorCode；
+        - 不要输出 markdown 或额外文字。
+        """
+    }
+
+    static func practiceQuestionsV2User(weaknessSummary: String) -> String {
+        "【薄弱环节】\n\(weaknessSummary)\n\n请按 system 指定的 JSON 结构出题。"
+    }
 }
 
 private extension AnalysisValidationError {
