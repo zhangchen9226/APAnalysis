@@ -1,25 +1,37 @@
 import SwiftUI
 
 struct MainTabView: View {
+    @EnvironmentObject private var navigation: AppNavigationState
+    @EnvironmentObject private var composition: AppComposition
+
     var body: some View {
-        TabView {
-            DashboardView()
-                .tabItem { Label("首页", systemImage: "house") }
+        TabView(selection: $navigation.selectedSection) {
+            NavigationStack { TodayView() }
+                .tabItem { Label(AppSection.today.title, systemImage: AppSection.today.systemImage) }
+                .tag(AppSection.today)
 
-            QuestionListView()
-                .tabItem { Label("错题", systemImage: "list.bullet.rectangle") }
+            NavigationStack { QuestionListView() }
+                .tabItem { Label(AppSection.questions.title, systemImage: AppSection.questions.systemImage) }
+                .tag(AppSection.questions)
 
-            ReviewView()
-                .tabItem { Label("复盘", systemImage: "arrow.triangle.2.circlepath") }
+            NavigationStack { TrainingHubView() }
+                .tabItem { Label(AppSection.training.title, systemImage: AppSection.training.systemImage) }
+                .tag(AppSection.training)
 
-            StatisticsView()
-                .tabItem { Label("统计", systemImage: "chart.bar.xaxis") }
+            NavigationStack { MaterialsHubView() }
+                .tabItem { Label(AppSection.materials.title, systemImage: AppSection.materials.systemImage) }
+                .tag(AppSection.materials)
 
-            ShenlunMaterialView()
-                .tabItem { Label("申论", systemImage: "newspaper") }
-
-            SettingsView()
-                .tabItem { Label("设置", systemImage: "gearshape") }
+            NavigationStack { ProfileHubView() }
+                .tabItem { Label(AppSection.profile.title, systemImage: AppSection.profile.systemImage) }
+                .tag(AppSection.profile)
+        }
+        .sheet(item: $navigation.presentedSheet) { sheet in
+            switch sheet {
+            case .addQuestion:
+                // 两种模式共用同一保存路径；开关为将来的旧流程恢复预留可逆点
+                AddQuestionView()
+            }
         }
     }
 }
@@ -27,5 +39,7 @@ struct MainTabView: View {
 #Preview {
     MainTabView()
         .environmentObject(AppSettings())
+        .environmentObject(AppNavigationState())
+        .environmentObject(AppComposition(flags: FeatureFlags()))
         .modelContainer(for: QuestionRecord.self, inMemory: true)
 }

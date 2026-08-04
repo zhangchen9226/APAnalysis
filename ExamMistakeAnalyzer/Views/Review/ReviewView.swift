@@ -9,28 +9,27 @@ struct ReviewView: View {
     @State private var started = false
     private let answerOptions = ["A", "B", "C", "D", "E"]
     private var storage: StorageService { StorageService(context: modelContext) }
+    private var eventStore: StudyEventStore { StudyEventStore(context: modelContext) }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if !started {
-                    startScreen
-                } else if vm.finished {
-                    finishScreen
-                } else if let record = vm.current {
-                    reviewScreen(record)
-                }
+        Group {
+            if !started {
+                startScreen
+            } else if vm.finished {
+                finishScreen
+            } else if let record = vm.current {
+                reviewScreen(record)
             }
-            .navigationTitle("复盘训练")
-            .inlineNavigationTitle()
-            .toolbar {
-                if started && !vm.finished {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("结束") { started = false }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Text(vm.progressText).font(.caption).foregroundStyle(.secondary)
-                    }
+        }
+        .navigationTitle("复盘训练")
+        .inlineNavigationTitle()
+        .toolbar {
+            if started && !vm.finished {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("结束") { started = false }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Text(vm.progressText).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -127,7 +126,16 @@ struct ReviewView: View {
                 }
             }
 
-            if record.hasAIAnalysis {
+            if let v2 = record.analysisV2 {
+                CardContainer {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label("AI 分析", systemImage: "sparkles")
+                            .font(.headline)
+                            .foregroundStyle(.purple)
+                        AnalysisSummaryCard(analysis: v2)
+                    }
+                }
+            } else if record.hasAIAnalysis {
                 CardContainer {
                     VStack(alignment: .leading, spacing: 12) {
                         Label("AI 分析", systemImage: "sparkles").font(.headline).foregroundStyle(.purple)
@@ -152,10 +160,10 @@ struct ReviewView: View {
         }
     }
 
-    private func outcomeButton(_ title: String, _ outcome: DateReviewScheduler.ReviewOutcome,
+    private func outcomeButton(_ title: String, _ outcome: AdaptiveReviewOutcome,
                                _ color: Color, _ record: QuestionRecord) -> some View {
         Button {
-            vm.record(outcome: outcome, storage: storage)
+            vm.record(outcome: outcome, storage: storage, eventStore: eventStore)
         } label: {
             Text(title).font(.caption.weight(.medium))
                 .frame(maxWidth: .infinity).padding(.vertical, 12)

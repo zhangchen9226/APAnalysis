@@ -47,3 +47,29 @@ enum KeychainHelper {
         return SecItemDelete(query as CFDictionary) == errSecSuccess
     }
 }
+
+/// 可注入的 Keychain 存储协议（测试用 stub 替换）。
+protocol KeychainStoring {
+    @discardableResult
+    func save(_ value: String, for key: String) -> Bool
+    func load(_ key: String) -> String?
+    @discardableResult
+    func delete(_ key: String) -> Bool
+}
+
+/// 生产实现：包装 KeychainHelper。
+struct KeychainStore: KeychainStoring {
+    @discardableResult
+    func save(_ value: String, for key: String) -> Bool {
+        KeychainHelper.save(value, for: key)
+    }
+
+    func load(_ key: String) -> String? {
+        KeychainHelper.load(key)
+    }
+
+    @discardableResult
+    func delete(_ key: String) -> Bool {
+        KeychainHelper.delete(key)
+    }
+}

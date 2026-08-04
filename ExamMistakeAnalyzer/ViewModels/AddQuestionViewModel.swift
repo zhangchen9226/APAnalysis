@@ -27,7 +27,8 @@ struct BatchAnalysisSummary: Equatable {
 @MainActor
 final class QuestionDraft: ObservableObject, Identifiable {
     let id = UUID()
-    let image: PlatformImage
+    /// 可选：粘贴/手动录入的草稿可以没有图片。
+    let image: PlatformImage?
 
     @Published var ocrRawText = ""
     @Published var questionStem = ""
@@ -45,8 +46,10 @@ final class QuestionDraft: ObservableObject, Identifiable {
     @Published var recognitionState: RecognitionState = .pending
     @Published var questionSubtype: QuestionSubtype?
     @Published var sourceTraceResult = SourceTraceResult(status: .pending)
+    /// 每题的 AI 分析状态（草稿期展示用）。
+    @Published var analysisJobState: AnalysisJobState = .none
 
-    init(image: PlatformImage) {
+    init(image: PlatformImage? = nil) {
         self.image = image
     }
 
@@ -54,9 +57,25 @@ final class QuestionDraft: ObservableObject, Identifiable {
         !questionStem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// 保存有效性：题干非空即有效（识别失败但用户已手动补录也算有效）。
+    var validity: DraftValidity {
+        let trimmed = questionStem.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            return .valid
+        }
+        switch recognitionState {
+        case .recognized:
+            return .invalid(reason: "识别完成但题干为空")
+        case .failed(let message):
+            return .needsReview(reason: "识别失败：\(message)")
+        case .pending, .recognizing:
+            return .needsReview(reason: "等待识别或手动补录")
+        }
+    }
+
     func buildRecord() -> QuestionRecord {
         var fileName: String?
-        if let data = PlatformImageBridge.jpegData(image, compressionQuality: 0.7) {
+        if let image, let data = PlatformImageBridge.jpegData(image, compressionQuality: 0.7) {
             fileName = ImageFileStorage.shared.save(data: data)
         }
         let record = QuestionRecord(
@@ -91,6 +110,9 @@ final class AddQuestionViewModel: ObservableObject {
     typealias TraceSource = (String, [String], QuestionSubtype?, AppSettings) async throws -> SourceTraceResult
 
     @Published var drafts: [QuestionDraft] = []
+    @Published var captureStep: CaptureStep = .importStep
+    @Published var isSaving = false
+    @Published var savedResult: CaptureSaveResult?
     @Published var isRecognizingBatch = false
     @Published var recognitionProgress = 0
     @Published var isAnalyzing = false
@@ -168,16 +190,20 @@ final class AddQuestionViewModel: ObservableObject {
         recognitionProgress = drafts.filter { $0.recognitionState.isRecognized }.count
         defer { isRecognizingBatch = false }
 
-        for draft in drafts where !draft.recognitionState.isRecognized {
+        for draft in drafts where !draft.recognitionState.isRecognized && draft.image != nil {
             await recognize(draft: draft, settings: settings)
             recognitionProgress += 1
         }
     }
 
     func recognize(draft: QuestionDraft, settings: AppSettings) async {
+        guard let image = draft.image else {
+            draft.recognitionState = .failed("没有图片可识别")
+            return
+        }
         draft.recognitionState = .recognizing
         do {
-            let text = try await recognizeText(draft.image)
+            let text = try await recognizeText(image)
             draft.ocrRawText = text
             let result = try await structureQuestion(text, settings)
             draft.ocrRawText = result.rawText.isEmpty ? text : result.rawText
@@ -189,7 +215,8 @@ final class AddQuestionViewModel: ObservableObject {
             draft.optionE = result.optionE ?? ""
             draft.questionSubtype = result.questionSubtype
             draft.recognitionState = .recognized
-            await traceIfNeeded(draft: draft, settings: settings)
+            // 溯源独立入队，不阻塞下一张草稿；保存也绝不等待溯源
+            Task { await self.traceIfNeeded(draft: draft, settings: settings) }
         } catch {
             draft.recognitionState = .failed(error.localizedDescription)
         }
@@ -248,6 +275,195 @@ final class AddQuestionViewModel: ObservableObject {
         }
         errorMessage = nil
         return drafts.map { $0.buildRecord() }
+    }
+
+    // MARK: - 三步录题状态机
+
+    /// 只把有效题放入保存清单；无效/待处理草稿不阻塞其余题。
+    func prepareSave() -> SavePreparation {
+        var result = SavePreparation()
+        for (index, draft) in drafts.enumerated() {
+            switch draft.validity {
+            case .valid:
+                result.validRecords.append(draft.buildRecord())
+            case .needsReview(let reason):
+                result.needsReviewIndexes.append(index)
+            case .invalid(let reason):
+                result.invalidDraftIndexes.append(index)
+            }
+        }
+        return result
+    }
+
+    /// 原子保存有效题（不需要 API Key）；失败时回滚并清理孤儿图片文件。
+    func saveValidDrafts(
+        analyzeAfterSave: Bool,
+        storage: StorageService? = nil,
+        settings: AppSettings? = nil
+    ) async throws -> CaptureSaveResult {
+        isSaving = true
+        defer { isSaving = false }
+        let preparation = prepareSave()
+        let records = preparation.validRecords
+        let createdFiles = records.compactMap(\.imageFileName)
+
+        if let storage {
+            do {
+                try storage.insertAtomically(records)
+            } catch {
+                for file in createdFiles {
+                    ImageFileStorage.shared.delete(named: file)
+                }
+                errorMessage = "保存失败：\(error.localizedDescription)"
+                throw error
+            }
+        }
+
+        if analyzeAfterSave, let storage, let settings {
+            for record in records {
+                record.analysisJobState = .queued
+            }
+            storage.save()
+            enqueueAnalysis(records: records, settings: settings, storage: storage)
+        }
+
+        var result = CaptureSaveResult()
+        result.savedCount = records.count
+        result.invalidDraftIndexes = preparation.invalidDraftIndexes
+        result.needsReviewIndexes = preparation.needsReviewIndexes
+        savedResult = result
+        return result
+    }
+
+    // MARK: - 三步导航
+
+    func beginVerification() {
+        guard !drafts.isEmpty else { return }
+        captureStep = .verify(index: 0)
+    }
+
+    func goToPreviousDraft() {
+        if case .verify(let index) = captureStep, index > 0 {
+            captureStep = .verify(index: index - 1)
+        } else {
+            captureStep = .importStep
+        }
+    }
+
+    func goToNextDraft() {
+        if case .verify(let index) = captureStep {
+            if index + 1 < drafts.count {
+                captureStep = .verify(index: index + 1)
+            } else {
+                captureStep = .save
+            }
+        }
+    }
+
+    func goToVerify(at index: Int) {
+        guard drafts.indices.contains(index) else { return }
+        captureStep = .verify(index: index)
+    }
+
+    func goToSaveStep() {
+        captureStep = .save
+    }
+
+    #if DEBUG
+    /// UI 测试夹具：注入 2 个有效 + 1 个无效草稿，跳过相册权限并直接进入校对页。
+    func loadCaptureFixtureMixed() {
+        drafts.removeAll()
+        for index in 0..<2 {
+            let draft = QuestionDraft(image: nil)
+            draft.questionStem = "UI 测试有效题干 \(index)"
+            draft.recognitionState = .recognized
+            drafts.append(draft)
+        }
+        let invalid = QuestionDraft(image: nil)
+        invalid.recognitionState = .recognized
+        drafts.append(invalid)
+        captureStep = .verify(index: 0)
+    }
+    #endif
+
+    // MARK: - 后台分析队列
+
+    private var jobQueue: AnalysisJobQueue?
+
+    func enqueueAnalysis(records: [QuestionRecord], settings: AppSettings, storage: StorageService) {
+        let queue = AnalysisJobQueue(maxConcurrentJobs: 3, worker: makeAnalysisWorker(settings: settings, storage: storage))
+        jobQueue = queue
+        Task {
+            await queue.enqueue(recordIDs: records.map(\.id))
+        }
+    }
+
+    func cancelAnalysis(recordID: UUID) {
+        guard let queue = jobQueue else { return }
+        Task {
+            await queue.cancel(recordID: recordID)
+        }
+    }
+
+    /// 下次启动恢复：stale running → queued，并重新入队。
+    func resumePendingJobs(storage: StorageService, settings: AppSettings) {
+        let stale = storage.fetchAll().filter { $0.analysisJobState == .running }
+        for record in stale {
+            record.analysisJobState = .queued
+        }
+        if !stale.isEmpty {
+            storage.save()
+            enqueueAnalysis(records: stale, settings: settings, storage: storage)
+        }
+    }
+
+    private func makeAnalysisWorker(settings: AppSettings, storage: StorageService) -> @Sendable (UUID) async -> Void {
+        { recordID in
+            let input: AnalysisInput? = await MainActor.run {
+                guard let record = storage.record(id: recordID) else { return nil }
+                record.analysisJobState = .running
+                storage.save()
+                return QuestionDetailViewModel.makeInput(from: record)
+            }
+            guard let input else { return }
+
+            if Task.isCancelled {
+                await MainActor.run {
+                    guard let record = storage.record(id: recordID) else { return }
+                    record.analysisJobState = .cancelled
+                    storage.save()
+                }
+                return
+            }
+
+            let service = AnalysisService(client: settings.makeDeepSeekService())
+            let outcome: AnalysisOutcome
+            do {
+                outcome = try await service.analyze(input: input)
+            } catch {
+                await MainActor.run {
+                    guard let record = storage.record(id: recordID) else { return }
+                    record.analysisJobState = .failed
+                    storage.save()
+                }
+                return
+            }
+
+            await MainActor.run {
+                guard let record = storage.record(id: recordID) else { return }
+                switch outcome {
+                case .valid(let analysis, let metadata):
+                    record.applyAnalysisV2(analysis, metadata: metadata)
+                    record.analysisJobState = .succeeded
+                case .degraded:
+                    record.applyAnalysisOutcome(outcome)
+                    record.analysisJobState = .degraded
+                case .cancelled:
+                    record.analysisJobState = .cancelled
+                }
+                storage.save()
+            }
+        }
     }
 
     func analyze(

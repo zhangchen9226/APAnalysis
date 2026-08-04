@@ -7,6 +7,7 @@ enum QuestionType: String, CaseIterable, Codable, Identifiable {
     case shuliang = "数量关系"
     case ziliao = "资料分析"
     case changshi = "常识判断"
+    case zhengzhiLilun = "政治理论"
     case qita = "其他"
 
     var id: String { rawValue }
@@ -19,6 +20,7 @@ enum QuestionType: String, CaseIterable, Codable, Identifiable {
         case .shuliang: return "function"
         case .ziliao: return "chart.bar.doc.horizontal"
         case .changshi: return "globe.asia.australia"
+        case .zhengzhiLilun: return "flag.checkered"
         case .qita: return "questionmark.circle"
         }
     }

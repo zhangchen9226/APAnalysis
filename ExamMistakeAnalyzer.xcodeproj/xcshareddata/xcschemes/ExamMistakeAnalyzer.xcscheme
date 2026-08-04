@@ -38,6 +38,16 @@
                ReferencedContainer = "container:ExamMistakeAnalyzer.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "TGTUITEST0000000001"
+               BuildableName = "ExamMistakeAnalyzerUITests.xctest"
+               BlueprintName = "ExamMistakeAnalyzerUITests"
+               ReferencedContainer = "container:ExamMistakeAnalyzer.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

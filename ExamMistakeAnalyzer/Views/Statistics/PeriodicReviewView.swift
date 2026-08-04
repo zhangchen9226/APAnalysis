@@ -24,6 +24,7 @@ enum ReviewPeriod: String, CaseIterable, Identifiable {
 final class PeriodicReviewViewModel: ObservableObject {
     @Published var selectedPeriod: ReviewPeriod = .month
     @Published var report: String = ""
+    @Published var reportV2: PeriodicReportV2?
     @Published var isLoading = false
     @Published var errorMessage: String?
 
@@ -44,6 +45,29 @@ final class PeriodicReviewViewModel: ObservableObject {
         do {
             let service = settings.makeDeepSeekService()
             report = try await service.generatePeriodicReport(summary: summary)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// 生成结构化 V2 报告（稳定指标 ID + 1-3 条要点）。
+    func generateV2(records: [QuestionRecord], settings: AppSettings) async {
+        let threshold = selectedPeriod.dateThreshold
+        let filtered = threshold == nil ? records : records.filter { $0.createdAt >= threshold! }
+
+        guard !filtered.isEmpty else {
+            errorMessage = "该时段没有错题记录"
+            return
+        }
+
+        let summary = buildSummary(filtered)
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let service = settings.makeDeepSeekService()
+            reportV2 = try await service.generatePeriodicReportV2(summary: summary)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -137,36 +161,36 @@ struct PeriodicReviewView: View {
     @StateObject private var vm = PeriodicReviewViewModel()
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    periodPicker
-                    generateButton
+        ScrollView {
+            VStack(spacing: 16) {
+                periodPicker
+                generateButton
 
-                    if let error = vm.errorMessage {
-                        Text(error).foregroundStyle(.red).font(.callout)
-                    }
-
-                    if vm.isLoading {
-                        VStack(spacing: 12) {
-                            ProgressView()
-                            Text("AI 正在生成阶段性复盘报告，请稍候…")
-                                .font(.callout).foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 40)
-                    }
-
-                    if !vm.report.isEmpty {
-                        reportCard
-                    }
+                if let error = vm.errorMessage {
+                    Text(error).foregroundStyle(.red).font(.callout)
                 }
-                .padding()
+
+                if vm.isLoading {
+                    VStack(spacing: 12) {
+                        ProgressView()
+                        Text("AI 正在生成阶段性复盘报告，请稍候…")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+                }
+
+                if let report = vm.reportV2 {
+                    reportCardV2(report)
+                } else if !vm.report.isEmpty {
+                    reportCard
+                }
             }
-            .background(Color.platformGroupedBackground)
-            .navigationTitle("阶段性复盘")
-            .inlineNavigationTitle()
         }
+        .padding()
+        .background(Color.platformGroupedBackground)
+        .navigationTitle("阶段性复盘")
+        .inlineNavigationTitle()
     }
 
     private var periodPicker: some View {
@@ -191,7 +215,7 @@ struct PeriodicReviewView: View {
 
     private var generateButton: some View {
         Button {
-            Task { await vm.generate(records: records, settings: settings) }
+            Task { await vm.generateV2(records: records, settings: settings) }
         } label: {
             Label("生成复盘报告", systemImage: "sparkles")
                 .frame(maxWidth: .infinity)
@@ -210,6 +234,31 @@ struct PeriodicReviewView: View {
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
+            }
+        }
+    }
+
+    private func reportCardV2(_ report: PeriodicReportV2) -> some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("AI 复盘报告", systemImage: "doc.text")
+                    .font(.headline)
+                    .foregroundStyle(.purple)
+                Text(report.periodLabel)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                ForEach(report.sections) { section in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(section.title)
+                            .font(.subheadline.weight(.semibold))
+                        ForEach(section.bullets, id: \.self) { bullet in
+                            Label(bullet, systemImage: "circle.fill")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("report.section.\(section.id)")
+                        }
+                    }
+                }
             }
         }
     }

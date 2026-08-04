@@ -4,12 +4,24 @@ import SwiftData
 @main
 struct ExamMistakeAnalyzerApp: App {
     @StateObject private var settings = AppSettings()
+    @StateObject private var navigation = AppNavigationState()
+    @StateObject private var composition = AppComposition(
+        flags: FeatureFlags.load(),
+        dependencies: .live
+    )
 
     /// SwiftData 容器：默认启用 iCloud + CloudKit Private DB 自动同步文本类错题数据。
     /// 图片不进 SwiftData/CloudKit（见 ImageFileStorage），只同步小字符串字段。
     /// 若用户未登录 iCloud 或同步初始化失败，回退到本地存储，不影响 App 使用。
     let container: ModelContainer = {
-        let schema = Schema([QuestionRecord.self])
+        let schema = Schema([
+            QuestionRecord.self,
+            ShenlunArticleAnalysisRecord.self,
+            ShenlunMaterialRecord.self,
+            ShenlunPracticeRecord.self,
+            StudyEventRecord.self,
+            ExamPaperReview.self
+        ])
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
             let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
             return try! ModelContainer(for: schema, configurations: [memory])
@@ -47,6 +59,8 @@ struct ExamMistakeAnalyzerApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(settings)
+                .environmentObject(navigation)
+                .environmentObject(composition)
         }
         .modelContainer(container)
         #if os(macOS)
@@ -62,11 +76,22 @@ struct ExamMistakeAnalyzerApp: App {
 
 /// 按平台分发根视图：iOS 用 TabView，macOS 用 NavigationSplitView。
 private struct RootView: View {
+    @EnvironmentObject private var settings: AppSettings
+    @Environment(\.colorScheme) private var systemScheme
+
+    private var tokens: AppThemeTokens {
+        AppThemeTokens.tokens(for: settings.themePreference, systemDark: systemScheme == .dark)
+    }
+
     var body: some View {
-        #if os(macOS)
-        DesktopMainView()
-        #else
-        MainTabView()
-        #endif
+        Group {
+            #if os(macOS)
+            DesktopMainView()
+            #else
+            MainTabView()
+            #endif
+        }
+        .environment(\.appTheme, tokens)
+        .preferredColorScheme(settings.themePreference.colorScheme)
     }
 }

@@ -11,6 +11,14 @@ final class ReviewViewModel: ObservableObject {
     @Published var hasSubmitted = false          // 是否已提交、可展示答案
     @Published var finished = false
 
+    private let now: Date
+    private let calendar: Calendar
+
+    init(now: Date = .now, calendar: Calendar = .beijingFixture) {
+        self.now = now
+        self.calendar = calendar
+    }
+
     var current: QuestionRecord? {
         guard currentIndex < queue.count else { return nil }
         return queue[currentIndex]
@@ -21,12 +29,32 @@ final class ReviewViewModel: ObservableObject {
         return "\(min(currentIndex + 1, queue.count)) / \(queue.count)"
     }
 
-    /// 从「未复盘 / 待强化」错题中随机抽取若干题构建队列
+    /// 到期队列：nextReviewAt <= now；缺失日期确定性补排（次日）。
+    func queue(from records: [QuestionRecord]) -> [QuestionRecord] {
+        records
+            .map { record in
+                let scheduled = record.nextReviewAt
+                    ?? Self.defaultFirstReview(now: now, calendar: calendar)
+                return (record, scheduled)
+            }
+            .filter { $0.1 <= now }
+            .sorted { lhs, rhs in
+                if lhs.1 != rhs.1 { return lhs.1 < rhs.1 }
+                if lhs.0.reviewLapseCount != rhs.0.reviewLapseCount {
+                    return lhs.0.reviewLapseCount > rhs.0.reviewLapseCount
+                }
+                return lhs.0.createdAt < rhs.0.createdAt
+            }
+            .map(\.0)
+    }
+
+    static func defaultFirstReview(now: Date, calendar: Calendar) -> Date {
+        calendar.date(byAdding: .day, value: 1, to: now) ?? now
+    }
+
+    /// 从到期错题中构建队列（最多 limit 题）。
     func start(from records: [QuestionRecord], limit: Int = 10) {
-        let pool = records.filter {
-            $0.masteryEnum == .notReviewed || $0.masteryEnum == .needsWork
-        }
-        queue = Array(pool.shuffled().prefix(limit))
+        queue = Array(queue(from: records).prefix(limit))
         currentIndex = 0
         selectedAnswer = ""
         hasSubmitted = false
@@ -44,10 +72,37 @@ final class ReviewViewModel: ObservableObject {
             selectedAnswer.uppercased() == current.correctAnswer.uppercased()
     }
 
-    /// 用户自评后写回记录并进入下一题
-    func record(outcome: DateReviewScheduler.ReviewOutcome, storage: StorageService) {
+    /// 用户自评后写回调度状态与学习事件（同一 context 一次保存），再进入下一题。
+    func record(
+        outcome: AdaptiveReviewOutcome,
+        storage: StorageService,
+        eventStore: StudyEventStore
+    ) {
         if let current {
-            DateReviewScheduler.applyReview(current, outcome: outcome)
+            let transition = AdaptiveReviewScheduler.transition(
+                stage: current.reviewStage,
+                lapses: current.reviewLapseCount,
+                outcome: outcome,
+                now: now,
+                calendar: calendar
+            )
+            current.reviewStage = transition.newStage
+            current.reviewLapseCount = transition.newLapseCount
+            current.reviewCount += 1
+            current.lastReviewedAt = now
+            current.nextReviewAt = transition.nextReviewAt
+            current.masteryEnum = outcome == .mastered ? .mastered : .needsWork
+            current.updatedAt = now
+
+            eventStore.insert(StudyEventRecord(
+                kind: .review,
+                occurredAt: now,
+                module: current.typeEnum.rawValue,
+                sourceID: current.id.uuidString,
+                attemptedCount: 1,
+                correctCount: isCorrect ? 1 : 0,
+                outcome: outcome.rawValue
+            ))
             storage.save()
         }
         advance()

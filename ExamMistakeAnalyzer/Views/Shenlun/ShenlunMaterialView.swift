@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 @MainActor
 private final class ShenlunMaterialModel: ObservableObject {
@@ -59,11 +60,21 @@ private final class ShenlunMaterialModel: ObservableObject {
 
 struct ShenlunMaterialView: View {
     @EnvironmentObject private var settings: AppSettings
+    @Environment(\.modelContext) private var modelContext
     @StateObject private var model = ShenlunMaterialModel()
+    @Query private var articleRecords: [ShenlunArticleAnalysisRecord]
 
     var body: some View {
-        NavigationStack {
-            List {
+        List {
+                Section("申论素材库（V2）") {
+                    NavigationLink {
+                        ShenlunMaterialLibraryView()
+                    } label: {
+                        Label("素材库（V2）", systemImage: "square.grid.2x2")
+                    }
+                    articleStateSummary
+                }
+
                 Section {
                     Button {
                         Task { await model.analyzeLatest(settings: settings) }
@@ -136,7 +147,21 @@ struct ShenlunMaterialView: View {
                 ShenlunArticleDetailView(article: article, model: model)
                     .environmentObject(settings)
             }
+    }
+
+    private var articleStateSummary: some View {
+        let byState = Dictionary(grouping: articleRecords, by: \.stateRaw)
+        return HStack(spacing: 10) {
+            Text("文章 \(articleRecords.count) 篇")
+            ForEach(ShenlunArticleState.allCases, id: \.rawValue) { state in
+                if let count = byState[state.rawValue]?.count, count > 0 {
+                    Text("\(state.rawValue) \(count)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
+        .font(.callout)
     }
 }
 

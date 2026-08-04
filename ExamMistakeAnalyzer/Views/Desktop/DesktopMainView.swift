@@ -2,18 +2,13 @@
 import SwiftUI
 import SwiftData
 
-/// macOS 桌面端根视图：三栏 NavigationSplitView。
-/// - 左：功能侧边栏；中：错题列表（选某项后进入详情）；右：详情/具体页面。
+/// macOS 桌面端根视图：三栏 NavigationSplitView，与 iOS 共用 AppSection 信息架构。
+/// - 左：五大产品区；中：各区内容；右：错题详情（仅错题区）。
 struct DesktopMainView: View {
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var navigation: AppNavigationState
 
-    enum Section: Hashable {
-        case dashboard, list, review, statistics, settings
-    }
-
-    @State private var selection: Section? = .dashboard
     @State private var selectedRecord: QuestionRecord?
-    @State private var showAddSheet = false
 
     var body: some View {
         NavigationSplitView {
@@ -23,32 +18,36 @@ struct DesktopMainView: View {
         } detail: {
             detail
         }
-        .sheet(isPresented: $showAddSheet) { AddQuestionView() }
+        .sheet(item: $navigation.presentedSheet) { sheet in
+            switch sheet {
+            case .addQuestion:
+                AddQuestionView()
+            }
+        }
         .frame(minWidth: 900, minHeight: 600)
         // 接收菜单命令（导入/导出/添加/设置）的全局通知
         .onReceive(NotificationCenter.default.publisher(for: .appCommandAddQuestion)) { _ in
-            showAddSheet = true
+            navigation.showAddQuestion()
         }
         .onReceive(NotificationCenter.default.publisher(for: .appCommandShowSettings)) { _ in
-            selection = .settings
+            navigation.selectedSection = .profile
         }
     }
 
-    // MARK: - 左侧：功能导航
+    // MARK: - 左侧：五大产品区
     private var sidebar: some View {
-        List(selection: $selection) {
-            Label("首页", systemImage: "house").tag(Section.dashboard)
-            Label("错题列表", systemImage: "list.bullet.rectangle").tag(Section.list)
-            Label("复盘训练", systemImage: "arrow.triangle.2.circlepath").tag(Section.review)
-            Label("统计分析", systemImage: "chart.bar.xaxis").tag(Section.statistics)
-            Label("设置", systemImage: "gearshape").tag(Section.settings)
+        List(selection: $navigation.selectedSection) {
+            ForEach(AppSection.allCases) { section in
+                Label(section.title, systemImage: section.systemImage)
+                    .tag(section)
+            }
         }
         .navigationTitle("行测错题分析")
         .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    showAddSheet = true
+                    navigation.showAddQuestion()
                 } label: {
                     Label("添加错题", systemImage: "plus")
                 }
@@ -56,27 +55,27 @@ struct DesktopMainView: View {
         }
     }
 
-    // MARK: - 中栏：根据 selection 显示对应内容
+    // MARK: - 中栏：根据选中区显示对应内容
     @ViewBuilder
     private var content: some View {
-        switch selection {
-        case .dashboard, .none:
-            DashboardView()
-        case .list:
+        switch navigation.selectedSection {
+        case .today:
+            NavigationStack { TodayView() }
+        case .questions:
             DesktopQuestionList(selection: $selectedRecord)
-        case .review:
-            ReviewView()
-        case .statistics:
-            StatisticsView()
-        case .settings:
-            SettingsView()
+        case .training:
+            NavigationStack { TrainingHubView() }
+        case .materials:
+            NavigationStack { MaterialsHubView() }
+        case .profile:
+            NavigationStack { ProfileHubView() }
         }
     }
 
-    // MARK: - 右栏：列表场景下展示详情
+    // MARK: - 右栏：错题区展示详情
     @ViewBuilder
     private var detail: some View {
-        if selection == .list, let record = selectedRecord {
+        if navigation.selectedSection == .questions, let record = selectedRecord {
             QuestionDetailView(record: record)
         } else {
             ContentUnavailableView(

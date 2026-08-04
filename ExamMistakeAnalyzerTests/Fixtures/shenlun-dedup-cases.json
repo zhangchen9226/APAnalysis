@@ -1,0 +1,2107 @@
+{
+ "version": 1,
+ "positivePairs": [
+  {
+   "id": "pos-1",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "推进基层治理需要精准回应群众诉求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众诉求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:需求导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-2",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "乡村产业振兴要立足本地资源禀赋",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "乡村产业振兴要立足本地资源禀赋",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "乡村产业振兴应立足本地资源禀赋",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "乡村产业振兴应立足本地资源禀赋",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:需求导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-3",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "科技创新要加快成果转化落地",
+     "category": "countermeasure",
+     "themeIDs": [
+      "科技创新"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "科技创新要加快成果转化落地",
+     "paragraphIndex": 0,
+     "semanticKey": "科技创新:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "科技创新必须加快成果转化落地",
+     "category": "countermeasure",
+     "themeIDs": [
+      "科技创新"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "科技创新必须加快成果转化落地",
+     "paragraphIndex": 0,
+     "semanticKey": "科技创新:countermeasure:需求导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-4",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "民生保障要兜牢就业底线",
+     "category": "countermeasure",
+     "themeIDs": [
+      "民生保障"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "民生保障要兜牢就业底线",
+     "paragraphIndex": 0,
+     "semanticKey": "民生保障:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "民生保障应当兜牢就业底线",
+     "category": "countermeasure",
+     "themeIDs": [
+      "民生保障"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "民生保障应当兜牢就业底线",
+     "paragraphIndex": 0,
+     "semanticKey": "民生保障:countermeasure:需求导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-5",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "绿色发展要守住生态红线",
+     "category": "countermeasure",
+     "themeIDs": [
+      "生态文明"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "绿色发展要守住生态红线",
+     "paragraphIndex": 0,
+     "semanticKey": "生态文明:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "绿色发展必须守住生态红线",
+     "category": "countermeasure",
+     "themeIDs": [
+      "生态文明"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "绿色发展必须守住生态红线",
+     "paragraphIndex": 0,
+     "semanticKey": "生态文明:countermeasure:需求导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-6",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "数字经济要释放数据要素价值",
+     "category": "countermeasure",
+     "themeIDs": [
+      "数字经济"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字经济要释放数据要素价值",
+     "paragraphIndex": 0,
+     "semanticKey": "数字经济:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "数字经济应当释放数据要素价值",
+     "category": "countermeasure",
+     "themeIDs": [
+      "数字经济"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字经济应当释放数据要素价值",
+     "paragraphIndex": 0,
+     "semanticKey": "数字经济:countermeasure:需求导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-7",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "基层减负要精简会议文件",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "基层减负要精简会议文件",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "基层减负必须精简会议文件",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "基层减负必须精简会议文件",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:需求导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-8",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "人才下沉需要政策保障",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "人才下沉需要政策保障",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "人才下沉需要制度保障",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "人才下沉需要制度保障",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:需求导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-9",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "科技创新需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "科技创新"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "科技创新需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "科技创新:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "科技创新需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "科技创新"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "科技创新需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "科技创新:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-10",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "民生保障需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "民生保障"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "民生保障需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "民生保障:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "民生保障需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "民生保障"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "民生保障需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "民生保障:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-11",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "生态文明需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "生态文明"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "生态文明需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "生态文明:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "生态文明需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "生态文明"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "生态文明需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "生态文明:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-12",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "数字经济需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "数字经济"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字经济需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "数字经济:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "数字经济需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "数字经济"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字经济需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "数字经济:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-13",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "基层治理需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "基层治理需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "基层治理需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "基层治理需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-14",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "乡村振兴需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "乡村振兴需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "乡村振兴需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "乡村振兴需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-15",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "科技创新需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "科技创新"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "科技创新需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "科技创新:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "科技创新需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "科技创新"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "科技创新需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "科技创新:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-16",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "民生保障需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "民生保障"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "民生保障需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "民生保障:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "民生保障需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "民生保障"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "民生保障需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "民生保障:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-17",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "生态文明需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "生态文明"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "生态文明需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "生态文明:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "生态文明需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "生态文明"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "生态文明需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "生态文明:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-18",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "数字经济需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "数字经济"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字经济需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "数字经济:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "数字经济需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "数字经济"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字经济需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "数字经济:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-19",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "基层治理需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "基层治理需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "基层治理需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "基层治理需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-20",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "乡村振兴需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "乡村振兴需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "乡村振兴需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "乡村振兴需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-21",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "科技创新需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "科技创新"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "科技创新需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "科技创新:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "科技创新需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "科技创新"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "科技创新需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "科技创新:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-22",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "民生保障需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "民生保障"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "民生保障需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "民生保障:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "民生保障需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "民生保障"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "民生保障需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "民生保障:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-23",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "生态文明需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "生态文明"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "生态文明需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "生态文明:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "生态文明需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "生态文明"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "生态文明需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "生态文明:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-24",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "数字经济需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "数字经济"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字经济需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "数字经济:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "数字经济需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "数字经济"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字经济需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "数字经济:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-25",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "基层治理需要长期坚持系统观念，久久为功",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "基层治理需要长期坚持系统观念，久久为功",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:系统观念",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "基层治理需要长期坚持系统观念，持续发力",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "基层治理需要长期坚持系统观念，持续发力",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:系统观念",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-26",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "推进基层治理需要精准回应群众需求，才能提升服务效能",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求，才能提升服务效能",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:群众导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-27",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "公共服务供给要更加精准有效",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "公共服务供给要更加精准有效",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "公共服务供给要更加精准有效，切实提升群众获得感",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "公共服务供给要更加精准有效，切实提升群众获得感",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:群众导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-28",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "青年人才下沉基层需要政策保障",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "青年人才下沉基层需要政策保障",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "青年人才下沉基层需要政策保障，畅通成长通道",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "青年人才下沉基层需要政策保障，畅通成长通道",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:群众导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-29",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "数字政务要守住安全底线",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字政务要守住安全底线",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "数字政务要守住安全底线，释放数据价值",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数字政务要守住安全底线，释放数据价值",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:群众导向",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "pos-30",
+   "materials": [
+    {
+     "title": "素材A",
+     "text": "生态补偿机制要加快完善",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "生态补偿机制要加快完善",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:需求导向",
+     "priority": 2
+    },
+    {
+     "title": "素材B",
+     "text": "生态补偿机制要加快完善，调动积极性",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "生态补偿机制要加快完善，调动积极性",
+     "paragraphIndex": 0,
+     "semanticKey": "grassroots:countermeasure:群众导向",
+     "priority": 2
+    }
+   ]
+  }
+ ],
+ "negativePairs": [
+  {
+   "id": "neg-1",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-2",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-3",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-4",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-5",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-6",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "乡村振兴"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "乡村振兴:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-7",
+   "materials": [
+    {
+     "title": "A",
+     "text": "当前基层治理仍存在短板",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "problem",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "当前基层治理仍存在短板",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:problem:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "当前基层治理仍存在短板",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "impact",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "当前基层治理仍存在短板",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:impact:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-8",
+   "materials": [
+    {
+     "title": "A",
+     "text": "当前基层治理仍存在短板",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "problem",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "当前基层治理仍存在短板",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:problem:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "当前基层治理仍存在短板",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "impact",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "当前基层治理仍存在短板",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:impact:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-9",
+   "materials": [
+    {
+     "title": "A",
+     "text": "当前基层治理仍存在短板",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "problem",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "当前基层治理仍存在短板",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:problem:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "当前基层治理仍存在短板",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "impact",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "当前基层治理仍存在短板",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:impact:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-10",
+   "materials": [
+    {
+     "title": "A",
+     "text": "当前基层治理仍存在短板",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "problem",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "当前基层治理仍存在短板",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:problem:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "当前基层治理仍存在短板",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "impact",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "当前基层治理仍存在短板",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:impact:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-11",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "standardSentence",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-12",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "standardSentence",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-13",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "standardSentence",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-14",
+   "materials": [
+    {
+     "title": "A",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "countermeasure",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "推进基层治理需要精准回应群众需求",
+     "category": "standardSentence",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "countermeasure",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "推进基层治理需要精准回应群众需求",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:countermeasure:x",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-15",
+   "materials": [
+    {
+     "title": "A",
+     "text": "试点地区效率提升10个百分点",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "试点地区效率提升10个百分点",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:效率",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "试点地区效率提升12个百分点",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "试点地区效率提升12个百分点",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:效率",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-16",
+   "materials": [
+    {
+     "title": "A",
+     "text": "试点地区效率提升12个百分点",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "试点地区效率提升12个百分点",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:效率",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "试点地区效率提升14个百分点",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "试点地区效率提升14个百分点",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:效率",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-17",
+   "materials": [
+    {
+     "title": "A",
+     "text": "试点地区效率提升14个百分点",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "试点地区效率提升14个百分点",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:效率",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "试点地区效率提升16个百分点",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "试点地区效率提升16个百分点",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:效率",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-18",
+   "materials": [
+    {
+     "title": "A",
+     "text": "试点地区效率提升16个百分点",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "试点地区效率提升16个百分点",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:效率",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "试点地区效率提升18个百分点",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "试点地区效率提升18个百分点",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:效率",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-19",
+   "materials": [
+    {
+     "title": "A",
+     "text": "2020年新增就业岗位显著增加",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "2020年新增就业岗位显著增加",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:就业",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "2022年新增就业岗位显著增加",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "2022年新增就业岗位显著增加",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:就业",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-20",
+   "materials": [
+    {
+     "title": "A",
+     "text": "2021年新增就业岗位显著增加",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "2021年新增就业岗位显著增加",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:就业",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "2023年新增就业岗位显著增加",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "2023年新增就业岗位显著增加",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:就业",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-21",
+   "materials": [
+    {
+     "title": "A",
+     "text": "2022年新增就业岗位显著增加",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "2022年新增就业岗位显著增加",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:就业",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "2024年新增就业岗位显著增加",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "2024年新增就业岗位显著增加",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:就业",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-22",
+   "materials": [
+    {
+     "title": "A",
+     "text": "2023年新增就业岗位显著增加",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "2023年新增就业岗位显著增加",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:就业",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "2025年新增就业岗位显著增加",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "2025年新增就业岗位显著增加",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:就业",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-23",
+   "materials": [
+    {
+     "title": "A",
+     "text": "数据表明增长率为5%",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数据表明增长率为5%",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:增长率",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "数据表明增长率为8%",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数据表明增长率为8%",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:增长率",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-24",
+   "materials": [
+    {
+     "title": "A",
+     "text": "数据表明增长率为10%",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数据表明增长率为10%",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:增长率",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "数据表明增长率为13%",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数据表明增长率为13%",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:增长率",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-25",
+   "materials": [
+    {
+     "title": "A",
+     "text": "数据表明增长率为15%",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数据表明增长率为15%",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:增长率",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "数据表明增长率为18%",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数据表明增长率为18%",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:增长率",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-26",
+   "materials": [
+    {
+     "title": "A",
+     "text": "数据表明增长率为20%",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数据表明增长率为20%",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:增长率",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "数据表明增长率为23%",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "数据表明增长率为23%",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:增长率",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-27",
+   "materials": [
+    {
+     "title": "A",
+     "text": "「浙江」的基层治理经验值得推广",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "「浙江」的基层治理经验值得推广",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:地方经验",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "「广东」的基层治理经验值得推广",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "「广东」的基层治理经验值得推广",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:地方经验",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-28",
+   "materials": [
+    {
+     "title": "A",
+     "text": "「上海」的公共服务改革成效显著",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "「上海」的公共服务改革成效显著",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:地方经验",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "「北京」的公共服务改革成效显著",
+     "category": "example",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "example",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "「北京」的公共服务改革成效显著",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:example:地方经验",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-29",
+   "materials": [
+    {
+     "title": "A",
+     "text": "应坚持把群众满意作为第一标准",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "thesis",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "应坚持把群众满意作为第一标准",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:thesis:群众满意",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "不应坚持把群众满意作为第一标准",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "thesis",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "不应坚持把群众满意作为第一标准",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:thesis:群众满意",
+     "priority": 2
+    }
+   ]
+  },
+  {
+   "id": "neg-30",
+   "materials": [
+    {
+     "title": "A",
+     "text": "应当把数据共享作为突破口",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "thesis",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "应当把数据共享作为突破口",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:thesis:数据共享",
+     "priority": 2
+    },
+    {
+     "title": "B",
+     "text": "不应当把数据共享作为突破口",
+     "category": "viewpoint",
+     "themeIDs": [
+      "基层治理"
+     ],
+     "role": "thesis",
+     "position": "argument",
+     "usageInstruction": "合成用法",
+     "sourceExcerpt": "不应当把数据共享作为突破口",
+     "paragraphIndex": 0,
+     "semanticKey": "基层治理:thesis:数据共享",
+     "priority": 2
+    }
+   ]
+  }
+ ]
+}

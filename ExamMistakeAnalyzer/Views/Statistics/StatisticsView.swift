@@ -7,44 +7,36 @@ struct StatisticsView: View {
     private let vm = StatisticsViewModel()
     private var data: StatisticsData { vm.compute(from: records) }
 
-    @State private var showPeriodicReview = false
-    @State private var showWeaknessDrill = false
-
     var body: some View {
-        NavigationStack {
-            Group {
-                if records.isEmpty {
-                    EmptyStateView(systemImage: "chart.bar", title: "暂无统计数据",
-                                   subtitle: "添加错题后这里会展示你的学习分析")
-                } else {
-                    ScrollView {
-                        VStack(spacing: 16) {
-                            masteryCard
-                            periodicReviewEntry
-                            weaknessDrillEntry
-                            typeCard
-                            if !data.topErrorTypes.isEmpty { rankCard("高频错误类型", "exclamationmark.triangle", data.topErrorTypes, .red) }
-                            if !data.topThinkingBugs.isEmpty { rankCard("高频思维漏洞", "brain.head.profile", data.topThinkingBugs, .orange) }
-                            if !data.topTags.isEmpty { rankCard("高频标签", "tag", data.topTags, .accentColor) }
-                            trendCard
-                        }
-                        .padding()
+        Group {
+            if records.isEmpty {
+                EmptyStateView(systemImage: "chart.bar", title: "暂无统计数据",
+                               subtitle: "添加错题后这里会展示你的学习分析")
+            } else {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        masteryCard
+                        abilityProfileEntry
+                        periodicReviewEntry
+                        weaknessDrillEntry
+                        typeCard
+                        if !data.topErrorTypes.isEmpty { rankCard("高频错误类型", "exclamationmark.triangle", data.topErrorTypes, .red) }
+                        if !data.topThinkingBugs.isEmpty { rankCard("高频思维漏洞", "brain.head.profile", data.topThinkingBugs, .orange) }
+                        if !data.topTags.isEmpty { rankCard("高频标签", "tag", data.topTags, .accentColor) }
+                        trendCard
                     }
-                    .background(Color.platformGroupedBackground)
+                    .padding()
                 }
-            }
-            .navigationTitle("统计分析")
-            .sheet(isPresented: $showPeriodicReview) {
-                PeriodicReviewView()
-            }
-            .sheet(isPresented: $showWeaknessDrill) {
-                WeaknessDrillView()
+                .background(Color.platformGroupedBackground)
             }
         }
+        .navigationTitle("统计分析")
     }
 
     private var periodicReviewEntry: some View {
-        Button { showPeriodicReview = true } label: {
+        NavigationLink {
+            PeriodicReviewView()
+        } label: {
             CardContainer {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
@@ -62,8 +54,31 @@ struct StatisticsView: View {
         .buttonStyle(.plain)
     }
 
+    private var abilityProfileEntry: some View {
+        NavigationLink {
+            AbilityProfileView()
+        } label: {
+            CardContainer {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("能力画像", systemImage: "chart.bar.doc.horizontal")
+                            .font(.headline).foregroundStyle(.indigo)
+                        Text("证据分离的指标：只显示有样本支撑的能力数据")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
     private var weaknessDrillEntry: some View {
-        Button { showWeaknessDrill = true } label: {
+        NavigationLink {
+            WeaknessDrillView()
+        } label: {
             CardContainer {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {

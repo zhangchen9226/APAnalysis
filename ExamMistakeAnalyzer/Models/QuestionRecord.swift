@@ -63,11 +63,29 @@ final class QuestionRecord {
     private var sourceCandidatesJSON: String = "[]"
     var sourceCheckedAt: Date?
 
+    // 来源溯源 V2（证据产物以版本化 JSON 保存；只含元数据、短摘录与哈希）
+    var sourceTraceSchemaVersion: Int = 1
+    private var sourceTraceArtifactJSON: String = ""
+    var sourceTracePipelineVersion: String = ""
+    var sourceTraceUpdatedAt: Date?
+
+    // 分析 V2（CloudKit 安全：非可选属性全部有默认值；复杂结构以版本化 JSON 字符串保存）
+    var analysisSchemaVersion: Int = 1
+    private var analysisV2JSON: String = ""
+    var analysisStateRaw: String = "none"
+    var analysisErrorCodeRaw: String = ""
+    var analysisThinkingCodeRaw: String = ""
+    var analysisCoreSummary: String = ""
+    var analysisUpdatedAt: Date?
+    var analysisJobStateRaw: String = "none"
+
     // 复盘信息
     var reviewCount: Int = 0
     var lastReviewedAt: Date?
     var nextReviewAt: Date?
     var masteryStatus: String = MasteryStatus.notReviewed.rawValue
+    var reviewStage: Int = 0
+    var reviewLapseCount: Int = 0
 
     init(
         id: UUID = UUID(),
@@ -174,6 +192,11 @@ extension QuestionRecord {
         set { masteryStatus = newValue.rawValue }
     }
 
+    var analysisJobState: AnalysisJobState {
+        get { AnalysisJobState(rawValue: analysisJobStateRaw) ?? .none }
+        set { analysisJobStateRaw = newValue.rawValue }
+    }
+
     /// 题干摘要（用于列表展示）
     var stemSummary: String {
         let text = questionStem.isEmpty ? ocrRawText : questionStem
@@ -235,6 +258,154 @@ extension QuestionRecord {
         updatedAt = .now
     }
 
+    /// 版本化 V2 分析（只读写 JSON 字符串，避免 CloudKit transformable 问题）。
+    var analysisV2: AIAnalysisV2? {
+        get {
+            guard !analysisV2JSON.isEmpty,
+                  let data = analysisV2JSON.data(using: .utf8),
+                  let decoded = try? JSONDecoder().decode(AIAnalysisV2.self, from: data) else {
+                return nil
+            }
+            return decoded
+        }
+        set {
+            if let newValue,
+               let data = try? JSONEncoder().encode(newValue),
+               let json = String(data: data, encoding: .utf8) {
+                analysisV2JSON = json
+            } else {
+                analysisV2JSON = ""
+            }
+        }
+    }
+
+    /// V2 溯源产物（只读写 JSON 字符串，避免 CloudKit transformable）。
+    var sourceTraceV2Artifact: SourceTraceArtifactV2? {
+        get {
+            guard !sourceTraceArtifactJSON.isEmpty,
+                  let data = sourceTraceArtifactJSON.data(using: .utf8),
+                  let decoded = try? JSONDecoder().decode(SourceTraceArtifactV2.self, from: data) else {
+                return nil
+            }
+            return decoded
+        }
+        set {
+            if let newValue,
+               let data = try? JSONEncoder().encode(newValue),
+               let json = String(data: data, encoding: .utf8) {
+                sourceTraceArtifactJSON = json
+            } else {
+                sourceTraceArtifactJSON = ""
+            }
+        }
+    }
+
+    /// 原子写入 V2 溯源产物；verified 写回 legacy confirmed，其余一律 unconfirmed。
+    func applySourceTraceV2(_ artifact: SourceTraceArtifactV2) throws {
+        try artifact.validatedForPersistence()
+        sourceTraceV2Artifact = artifact
+        sourceTraceSchemaVersion = 2
+        sourceTracePipelineVersion = "v2.0.0"
+        sourceTraceUpdatedAt = .now
+
+        let selected = artifact.decision.selectedCandidateID
+            .flatMap { id in artifact.candidates.first { $0.id == id } }
+        if artifact.decision.resolution == .verifiedSource {
+            sourceTraceStatus = SourceTraceStatus.confirmed.rawValue
+            sourceTraceResult = SourceTraceResult(
+                status: .confirmed,
+                sourceTitle: selected?.title ?? "",
+                sourceURL: selected?.finalURL ?? selected?.url ?? "",
+                sourceSiteName: selected?.siteName ?? "",
+                sourcePublishedAtText: selected?.publishedDateText ?? "",
+                confidence: artifact.decision.confidence,
+                evidence: "V2 已核验最可信来源页（证据见详情）。",
+                checkedAt: .now
+            )
+        } else {
+            sourceTraceStatus = SourceTraceStatus.unconfirmed.rawValue
+            sourceTraceResult = SourceTraceResult(
+                status: .unconfirmed,
+                sourceTitle: selected?.title ?? "",
+                sourceURL: selected?.finalURL ?? selected?.url ?? "",
+                sourceSiteName: selected?.siteName ?? "",
+                sourcePublishedAtText: selected?.publishedDateText ?? "",
+                confidence: artifact.decision.confidence,
+                evidence: "V2 证据未闭合或未核验，保留为未确认。",
+                checkedAt: .now
+            )
+        }
+        updatedAt = .now
+    }
+
+    /// 原子写入 V2：JSON、稳定错因、核心摘要与时间戳一次写齐，并生成 V1 稳定投影。
+    func applyAnalysisV2(_ analysis: AIAnalysisV2, metadata: AnalysisRequestMetadata) {
+        analysisV2 = analysis
+        analysisSchemaVersion = 2
+        analysisStateRaw = "complete"
+        analysisErrorCodeRaw = analysis.diagnosis.errorCode.rawValue
+        analysisThinkingCodeRaw = analysis.diagnosis.thinkingCode.rawValue
+        analysisCoreSummary = analysis.diagnosis.headline
+        analysisUpdatedAt = .now
+        // 稳定 V1 投影：关闭 V2 后旧界面仍可读
+        errorType = analysis.diagnosis.errorCode.rawValue
+        thinkingBug = analysis.diagnosis.thinkingCode.rawValue
+        knowledgePoint = analysis.knowledgeTags.joined(separator: "、")
+        updatedAt = .now
+    }
+
+    /// 应用编排结果：degraded 只持久化错误码，绝不覆盖旧的有效结果，也绝不持久化模型文本。
+    func applyAnalysisOutcome(_ outcome: AnalysisOutcome) {
+        switch outcome {
+        case .valid(let analysis, let metadata):
+            applyAnalysisV2(analysis, metadata: metadata)
+        case .degraded(let errors, _):
+            analysisStateRaw = "degraded"
+            analysisErrorCodeRaw = errors.map(\.persistenceCode).joined(separator: ",")
+            analysisUpdatedAt = .now
+            updatedAt = .now
+        case .cancelled:
+            break
+        }
+    }
+
+    /// 旧记录只读投影：V1 字段 → V2 结构，用于统计与详情展示兜底。
+    var legacyAnalysisProjection: AIAnalysisV2 {
+        let category = ErrorCategory.normalize(errorType)
+        let thinking = ThinkingErrorCode(rawValue: thinkingBug) ?? .unknown
+        let headline = nonEmpty(errorType) ?? nonEmpty(thinkingBug) ?? "待重新分析"
+        var evidence: [String] = []
+        if let knowledge = nonEmpty(knowledgePoint) {
+            evidence.append(knowledge)
+        }
+        if let wrong = nonEmpty(whyUserAnswerIsWrong) {
+            evidence.append(wrong)
+        }
+        return AIAnalysisV2(
+            diagnosis: AnalysisDiagnosis(
+                errorCode: category,
+                thinkingCode: thinking,
+                headline: headline,
+                evidence: Array(evidence.prefix(2)),
+                confidence: 0.5,
+                missingInputs: []
+            ),
+            contrast: AnswerContrast(
+                userChoice: userAnswer,
+                correctChoice: correctAnswer,
+                decisiveDifference: nonEmpty(whyCorrectAnswerIsRight) ?? ""
+            ),
+            solution: AnalysisSolution(
+                key: nonEmpty(solutionWalkthrough) ?? "",
+                steps: []
+            ),
+            actions: [],
+            knowledgeTags: tags,
+            trap: nonEmpty(similarTrap) ?? "",
+            optionNotes: []
+        )
+    }
+
     /// 是否今日待复盘
     var isDueForReview: Bool {
         guard let next = nextReviewAt else { return masteryEnum != .mastered }
@@ -262,5 +433,12 @@ extension QuestionRecord {
     func loadImageData() -> Data? {
         guard let name = imageFileName else { return nil }
         return ImageFileStorage.shared.loadData(named: name)
+    }
+}
+
+private extension QuestionRecord {
+    func nonEmpty(_ s: String) -> String? {
+        let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }

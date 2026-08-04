@@ -1,0 +1,872 @@
+[
+  {
+    "id": "shenlun-01",
+    "articleURL": "https://example.org/article/1",
+    "title": "合成文章：基层治理的实践与思考（1）",
+    "paragraphs": [
+      "第一段：基层治理是高质量发展的重要基础。",
+      "第二段：当前，基层治理仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进基层治理，关键在于公共服务的精准施策需要多方协同。",
+      "第四段：多地实践表明，群众路线是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让基层治理成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "基层治理",
+      "公共服务",
+      "群众路线"
+    ],
+    "expectedExcerpts": [
+      "公共服务的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "background"
+    ],
+    "duplicateGroupKey": "group-paraphrase-1",
+    "isMultiSourceIdentical": false,
+    "contentHash": "ff8fee7d12e2cc92611648e866e0824647c412439d141cc737fee1e6ac759cac"
+  },
+  {
+    "id": "shenlun-02",
+    "articleURL": "https://example.org/article/2",
+    "title": "合成文章：基层治理的实践与思考（2）",
+    "paragraphs": [
+      "第一段：基层治理是高质量发展的重要基础。",
+      "第二段：当前，基层治理仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进基层治理，关键在于公共服务的精准施策需要多方协同。",
+      "第四段：多地实践表明，群众路线是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让基层治理成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "基层治理",
+      "公共服务",
+      "群众路线"
+    ],
+    "expectedExcerpts": [
+      "公共服务的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "problem"
+    ],
+    "duplicateGroupKey": "group-paraphrase-1",
+    "isMultiSourceIdentical": false,
+    "contentHash": "ff8fee7d12e2cc92611648e866e0824647c412439d141cc737fee1e6ac759cac"
+  },
+  {
+    "id": "shenlun-03",
+    "articleURL": "https://example.org/article/3",
+    "title": "合成文章：基层治理的实践与思考（3）",
+    "paragraphs": [
+      "第一段：基层治理是高质量发展的重要基础。",
+      "第二段：当前，基层治理仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进基层治理，关键在于公共服务建设重在长效机制。",
+      "第四段（重复语料）：推进基层治理，关键在于公共服务建设重在长效机制。",
+      "第五段：未来应持续完善制度、凝聚合力，让基层治理成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "基层治理",
+      "公共服务",
+      "群众路线"
+    ],
+    "expectedExcerpts": [
+      "公共服务建设重在长效机制"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "cause"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "2ba60fbaa014389120786fac719b921252c1cb2a2afc08144dd3104abc5f8df6"
+  },
+  {
+    "id": "shenlun-04",
+    "articleURL": "https://example.org/article/4",
+    "title": "合成文章：基层治理的实践与思考（4）",
+    "paragraphs": [
+      "第一段：基层治理是高质量发展的重要基础。",
+      "第二段：当前，基层治理仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进基层治理，关键在于公共服务的精准施策需要多方协同。",
+      "第四段：多地实践表明，群众路线是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让基层治理成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "基层治理",
+      "公共服务",
+      "群众路线"
+    ],
+    "expectedExcerpts": [
+      "公共服务的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "impact"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "ff8fee7d12e2cc92611648e866e0824647c412439d141cc737fee1e6ac759cac"
+  },
+  {
+    "id": "shenlun-05",
+    "articleURL": "https://example.org/article/5",
+    "title": "合成文章：基层治理的实践与思考（5）",
+    "paragraphs": [
+      "第一段：基层治理是高质量发展的重要基础。",
+      "第二段：当前，基层治理仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进基层治理，关键在于公共服务发展增速为10%（数字案例）。",
+      "第四段：多地实践表明，群众路线是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让基层治理成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "基层治理",
+      "公共服务",
+      "群众路线"
+    ],
+    "expectedExcerpts": [
+      "公共服务发展增速为10%（数字案例）"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "countermeasure"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "0a092f51afb53b562d83e4e8f817b36c3fdaadcb5b8e7eddf89044bdfdb2847b"
+  },
+  {
+    "id": "shenlun-06",
+    "articleURL": "https://example.org/article/6",
+    "title": "合成文章：乡村振兴的实践与思考（1）",
+    "paragraphs": [
+      "第一段：乡村振兴是高质量发展的重要基础。",
+      "第二段：当前，乡村振兴仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进乡村振兴，关键在于产业振兴要坚持因地制宜。",
+      "第四段：多地实践表明，人才是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让乡村振兴成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "乡村振兴",
+      "产业",
+      "人才"
+    ],
+    "expectedExcerpts": [
+      "产业振兴要坚持因地制宜"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "example"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": true,
+    "contentHash": "d833c5048ff1e28dbd5366ba520702fe755aca26a622b16ec7d3c863b200c756"
+  },
+  {
+    "id": "shenlun-07",
+    "articleURL": "https://example.org/article/7",
+    "title": "合成文章：乡村振兴的实践与思考（2）",
+    "paragraphs": [
+      "第一段：乡村振兴是高质量发展的重要基础。",
+      "第二段：当前，乡村振兴仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进乡村振兴，关键在于产业振兴要坚持因地制宜。",
+      "第四段：多地实践表明，人才是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让乡村振兴成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "乡村振兴",
+      "产业",
+      "人才"
+    ],
+    "expectedExcerpts": [
+      "产业振兴要坚持因地制宜"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "thesis"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": true,
+    "contentHash": "d833c5048ff1e28dbd5366ba520702fe755aca26a622b16ec7d3c863b200c756"
+  },
+  {
+    "id": "shenlun-08",
+    "articleURL": "https://example.org/article/8",
+    "title": "合成文章：乡村振兴的实践与思考（3）",
+    "paragraphs": [
+      "第一段：乡村振兴是高质量发展的重要基础。",
+      "第二段：当前，乡村振兴仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进乡村振兴，关键在于产业建设重在长效机制。",
+      "第四段（重复语料）：推进乡村振兴，关键在于产业建设重在长效机制。",
+      "第五段：未来应持续完善制度、凝聚合力，让乡村振兴成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "乡村振兴",
+      "产业",
+      "人才"
+    ],
+    "expectedExcerpts": [
+      "产业建设重在长效机制"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "transition"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "86234d065ce92b65a5fd6f38d47f2587a655a5d8eac82eaf8ee3efd93e0391e9"
+  },
+  {
+    "id": "shenlun-09",
+    "articleURL": "https://example.org/article/9",
+    "title": "合成文章：乡村振兴的实践与思考（4）",
+    "paragraphs": [
+      "第一段：乡村振兴是高质量发展的重要基础。",
+      "第二段：当前，乡村振兴仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进乡村振兴，关键在于产业的精准施策需要多方协同。",
+      "第四段：多地实践表明，人才是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让乡村振兴成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "乡村振兴",
+      "产业",
+      "人才"
+    ],
+    "expectedExcerpts": [
+      "产业的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "summary"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "d833c5048ff1e28dbd5366ba520702fe755aca26a622b16ec7d3c863b200c756"
+  },
+  {
+    "id": "shenlun-10",
+    "articleURL": "https://example.org/article/10",
+    "title": "合成文章：乡村振兴的实践与思考（5）",
+    "paragraphs": [
+      "第一段：乡村振兴是高质量发展的重要基础。",
+      "第二段：当前，乡村振兴仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进乡村振兴，关键在于产业发展增速为10%（数字案例）。",
+      "第四段：多地实践表明，人才是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让乡村振兴成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "乡村振兴",
+      "产业",
+      "人才"
+    ],
+    "expectedExcerpts": [
+      "产业发展增速为10%（数字案例）"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "other"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "891ed51e46ae17eaca11c47f577781335dbc44828a1075aeec084e33ee7372f8"
+  },
+  {
+    "id": "shenlun-11",
+    "articleURL": "https://example.org/article/11",
+    "title": "合成文章：科技创新的实践与思考（1）",
+    "paragraphs": [
+      "第一段：科技创新是高质量发展的重要基础。",
+      "第二段：当前，科技创新仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进科技创新，关键在于自立自强的精准施策需要多方协同。",
+      "第四段：多地实践表明，成果转化是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让科技创新成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "科技创新",
+      "自立自强",
+      "成果转化"
+    ],
+    "expectedExcerpts": [
+      "自立自强的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "background"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "0e28dedfe4d8e33d323381542bb8929db73a868bf2834592acbe3e81af3b50f2"
+  },
+  {
+    "id": "shenlun-12",
+    "articleURL": "https://example.org/article/12",
+    "title": "合成文章：科技创新的实践与思考（2）",
+    "paragraphs": [
+      "第一段：科技创新是高质量发展的重要基础。",
+      "第二段：当前，科技创新仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进科技创新，关键在于自立自强的精准施策需要多方协同。",
+      "第四段：多地实践表明，成果转化是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让科技创新成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "科技创新",
+      "自立自强",
+      "成果转化"
+    ],
+    "expectedExcerpts": [
+      "自立自强的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "problem"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "0e28dedfe4d8e33d323381542bb8929db73a868bf2834592acbe3e81af3b50f2"
+  },
+  {
+    "id": "shenlun-13",
+    "articleURL": "https://example.org/article/13",
+    "title": "合成文章：科技创新的实践与思考（3）",
+    "paragraphs": [
+      "第一段：科技创新是高质量发展的重要基础。",
+      "第二段：当前，科技创新仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进科技创新，关键在于自立自强建设重在长效机制。",
+      "第四段（重复语料）：推进科技创新，关键在于自立自强建设重在长效机制。",
+      "第五段：未来应持续完善制度、凝聚合力，让科技创新成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "科技创新",
+      "自立自强",
+      "成果转化"
+    ],
+    "expectedExcerpts": [
+      "自立自强建设重在长效机制"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "cause"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "0d7f1a0e36fccdfa333cc3e4af23f8d4533126fefa3f173cd8b6bbd1ca406744"
+  },
+  {
+    "id": "shenlun-14",
+    "articleURL": "https://example.org/article/14",
+    "title": "合成文章：科技创新的实践与思考（4）",
+    "paragraphs": [
+      "第一段：科技创新是高质量发展的重要基础。",
+      "第二段：当前，科技创新仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进科技创新，关键在于自立自强的精准施策需要多方协同。",
+      "第四段：多地实践表明，成果转化是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让科技创新成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "科技创新",
+      "自立自强",
+      "成果转化"
+    ],
+    "expectedExcerpts": [
+      "自立自强的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "impact"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "0e28dedfe4d8e33d323381542bb8929db73a868bf2834592acbe3e81af3b50f2"
+  },
+  {
+    "id": "shenlun-15",
+    "articleURL": "https://example.org/article/15",
+    "title": "合成文章：科技创新的实践与思考（5）",
+    "paragraphs": [
+      "第一段：科技创新是高质量发展的重要基础。",
+      "第二段：当前，科技创新仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进科技创新，关键在于自立自强发展增速为10%（数字案例）。",
+      "第四段：多地实践表明，成果转化是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让科技创新成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "科技创新",
+      "自立自强",
+      "成果转化"
+    ],
+    "expectedExcerpts": [
+      "自立自强发展增速为10%（数字案例）"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "countermeasure"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "e98e42922d241b684eaa64cdf710b945874016344ba500ccdb68c06fc0d1f233"
+  },
+  {
+    "id": "shenlun-16",
+    "articleURL": "https://example.org/article/16",
+    "title": "合成文章：民生保障的实践与思考（1）",
+    "paragraphs": [
+      "第一段：民生保障是高质量发展的重要基础。",
+      "第二段：当前，民生保障仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进民生保障，关键在于就业的精准施策需要多方协同。",
+      "第四段：多地实践表明，养老是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让民生保障成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "民生保障",
+      "就业",
+      "养老"
+    ],
+    "expectedExcerpts": [
+      "就业的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "example"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "ebcbe712c576636f8b2301a5e15358cfbc130fdcdf909608c5a580c933e5c9f5"
+  },
+  {
+    "id": "shenlun-17",
+    "articleURL": "https://example.org/article/17",
+    "title": "合成文章：民生保障的实践与思考（2）",
+    "paragraphs": [
+      "第一段：民生保障是高质量发展的重要基础。",
+      "第二段：当前，民生保障仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进民生保障，关键在于就业的精准施策需要多方协同。",
+      "第四段：多地实践表明，养老是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让民生保障成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "民生保障",
+      "就业",
+      "养老"
+    ],
+    "expectedExcerpts": [
+      "就业的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "thesis"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "ebcbe712c576636f8b2301a5e15358cfbc130fdcdf909608c5a580c933e5c9f5"
+  },
+  {
+    "id": "shenlun-18",
+    "articleURL": "https://example.org/article/18",
+    "title": "合成文章：民生保障的实践与思考（3）",
+    "paragraphs": [
+      "第一段：民生保障是高质量发展的重要基础。",
+      "第二段：当前，民生保障仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进民生保障，关键在于就业建设重在长效机制。",
+      "第四段（重复语料）：推进民生保障，关键在于就业建设重在长效机制。",
+      "第五段：未来应持续完善制度、凝聚合力，让民生保障成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "民生保障",
+      "就业",
+      "养老"
+    ],
+    "expectedExcerpts": [
+      "就业建设重在长效机制"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "transition"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "513d6e7ea9c4a48f6ca65fd72277b90690eb91f711bc1905312f70a196569db0"
+  },
+  {
+    "id": "shenlun-19",
+    "articleURL": "https://example.org/article/19",
+    "title": "合成文章：民生保障的实践与思考（4）",
+    "paragraphs": [
+      "第一段：民生保障是高质量发展的重要基础。",
+      "第二段：当前，民生保障仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进民生保障，关键在于就业的精准施策需要多方协同。",
+      "第四段：多地实践表明，养老是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让民生保障成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "民生保障",
+      "就业",
+      "养老"
+    ],
+    "expectedExcerpts": [
+      "就业的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "summary"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "ebcbe712c576636f8b2301a5e15358cfbc130fdcdf909608c5a580c933e5c9f5"
+  },
+  {
+    "id": "shenlun-20",
+    "articleURL": "https://example.org/article/20",
+    "title": "合成文章：民生保障的实践与思考（5）",
+    "paragraphs": [
+      "第一段：民生保障是高质量发展的重要基础。",
+      "第二段：当前，民生保障仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进民生保障，关键在于就业发展增速为10%（数字案例）。",
+      "第四段：多地实践表明，养老是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让民生保障成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "民生保障",
+      "就业",
+      "养老"
+    ],
+    "expectedExcerpts": [
+      "就业发展增速为10%（数字案例）"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "other"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "3d2fc90e28a6b8694711d00243069f7c95bd8c1d3378e20b50dce0f03aa2095b"
+  },
+  {
+    "id": "shenlun-21",
+    "articleURL": "https://example.org/article/21",
+    "title": "合成文章：生态文明的实践与思考（1）",
+    "paragraphs": [
+      "第一段：生态文明是高质量发展的重要基础。",
+      "第二段：当前，生态文明仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进生态文明，关键在于绿色发展的精准施策需要多方协同。",
+      "第四段：多地实践表明，污染防治是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让生态文明成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "生态文明",
+      "绿色发展",
+      "污染防治"
+    ],
+    "expectedExcerpts": [
+      "绿色发展的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "background"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "dcec59a1350398abea609987e91a9cedb871ea95fd6d2a44715ec6106ec583f8"
+  },
+  {
+    "id": "shenlun-22",
+    "articleURL": "https://example.org/article/22",
+    "title": "合成文章：生态文明的实践与思考（2）",
+    "paragraphs": [
+      "第一段：生态文明是高质量发展的重要基础。",
+      "第二段：当前，生态文明仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进生态文明，关键在于绿色发展的精准施策需要多方协同。",
+      "第四段：多地实践表明，污染防治是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让生态文明成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "生态文明",
+      "绿色发展",
+      "污染防治"
+    ],
+    "expectedExcerpts": [
+      "绿色发展的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "problem"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "dcec59a1350398abea609987e91a9cedb871ea95fd6d2a44715ec6106ec583f8"
+  },
+  {
+    "id": "shenlun-23",
+    "articleURL": "https://example.org/article/23",
+    "title": "合成文章：生态文明的实践与思考（3）",
+    "paragraphs": [
+      "第一段：生态文明是高质量发展的重要基础。",
+      "第二段：当前，生态文明仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进生态文明，关键在于绿色发展建设重在长效机制。",
+      "第四段（重复语料）：推进生态文明，关键在于绿色发展建设重在长效机制。",
+      "第五段：未来应持续完善制度、凝聚合力，让生态文明成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "生态文明",
+      "绿色发展",
+      "污染防治"
+    ],
+    "expectedExcerpts": [
+      "绿色发展建设重在长效机制"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "cause"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "0f3f402b3e245cfaf655897d14b9d7b2a63444b41f0c02adf71d7918e6716f89"
+  },
+  {
+    "id": "shenlun-24",
+    "articleURL": "https://example.org/article/24",
+    "title": "合成文章：生态文明的实践与思考（4）",
+    "paragraphs": [
+      "第一段：生态文明是高质量发展的重要基础。",
+      "第二段：当前，生态文明仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进生态文明，关键在于绿色发展的精准施策需要多方协同。",
+      "第四段：多地实践表明，污染防治是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让生态文明成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "生态文明",
+      "绿色发展",
+      "污染防治"
+    ],
+    "expectedExcerpts": [
+      "绿色发展的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "impact"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "dcec59a1350398abea609987e91a9cedb871ea95fd6d2a44715ec6106ec583f8"
+  },
+  {
+    "id": "shenlun-25",
+    "articleURL": "https://example.org/article/25",
+    "title": "合成文章：生态文明的实践与思考（5）",
+    "paragraphs": [
+      "第一段：生态文明是高质量发展的重要基础。",
+      "第二段：当前，生态文明仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进生态文明，关键在于绿色发展发展增速为10%（数字案例）。",
+      "第四段：多地实践表明，污染防治是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让生态文明成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "生态文明",
+      "绿色发展",
+      "污染防治"
+    ],
+    "expectedExcerpts": [
+      "绿色发展发展增速为10%（数字案例）"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "countermeasure"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "5276c7117ff5d73ae19743cbf4c54734843d5f96e5007dfe860c3cfbabe75f18"
+  },
+  {
+    "id": "shenlun-26",
+    "articleURL": "https://example.org/article/26",
+    "title": "合成文章：数字经济的实践与思考（1）",
+    "paragraphs": [
+      "第一段：数字经济是高质量发展的重要基础。",
+      "第二段：当前，数字经济仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进数字经济，关键在于数据要素的精准施策需要多方协同。",
+      "第四段：多地实践表明，数字政务是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让数字经济成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "数字经济",
+      "数据要素",
+      "数字政务"
+    ],
+    "expectedExcerpts": [
+      "数据要素的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "example"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "120704d540340da375d0f641f01cd8b74e37e1639f1516f87ffe8b0aaeb3c69c"
+  },
+  {
+    "id": "shenlun-27",
+    "articleURL": "https://example.org/article/27",
+    "title": "合成文章：数字经济的实践与思考（2）",
+    "paragraphs": [
+      "第一段：数字经济是高质量发展的重要基础。",
+      "第二段：当前，数字经济仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进数字经济，关键在于数据要素的精准施策需要多方协同。",
+      "第四段：多地实践表明，数字政务是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让数字经济成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "数字经济",
+      "数据要素",
+      "数字政务"
+    ],
+    "expectedExcerpts": [
+      "数据要素的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "thesis"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "120704d540340da375d0f641f01cd8b74e37e1639f1516f87ffe8b0aaeb3c69c"
+  },
+  {
+    "id": "shenlun-28",
+    "articleURL": "https://example.org/article/28",
+    "title": "合成文章：数字经济的实践与思考（3）",
+    "paragraphs": [
+      "第一段：数字经济是高质量发展的重要基础。",
+      "第二段：当前，数字经济仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进数字经济，关键在于数据要素建设重在长效机制。",
+      "第四段（重复语料）：推进数字经济，关键在于数据要素建设重在长效机制。",
+      "第五段：未来应持续完善制度、凝聚合力，让数字经济成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "数字经济",
+      "数据要素",
+      "数字政务"
+    ],
+    "expectedExcerpts": [
+      "数据要素建设重在长效机制"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "transition"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "b6224f2cda63d1a21909c47762455e5eada217ff1f05a7d6fc8eef7aa537f693"
+  },
+  {
+    "id": "shenlun-29",
+    "articleURL": "https://example.org/article/29",
+    "title": "合成文章：数字经济的实践与思考（4）",
+    "paragraphs": [
+      "第一段：数字经济是高质量发展的重要基础。",
+      "第二段：当前，数字经济仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进数字经济，关键在于数据要素的精准施策需要多方协同。",
+      "第四段：多地实践表明，数字政务是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让数字经济成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "数字经济",
+      "数据要素",
+      "数字政务"
+    ],
+    "expectedExcerpts": [
+      "数据要素的精准施策需要多方协同"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "summary"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "120704d540340da375d0f641f01cd8b74e37e1639f1516f87ffe8b0aaeb3c69c"
+  },
+  {
+    "id": "shenlun-30",
+    "articleURL": "https://example.org/article/30",
+    "title": "合成文章：数字经济的实践与思考（5）",
+    "paragraphs": [
+      "第一段：数字经济是高质量发展的重要基础。",
+      "第二段：当前，数字经济仍存在一些短板，群众期待更加务实有效的举措。",
+      "第三段：推进数字经济，关键在于数据要素发展增速为10%（数字案例）。",
+      "第四段：多地实践表明，数字政务是不可或缺的支撑。",
+      "第五段：未来应持续完善制度、凝聚合力，让数字经济成果惠及更多群众。"
+    ],
+    "expectedThemes": [
+      "数字经济",
+      "数据要素",
+      "数字政务"
+    ],
+    "expectedExcerpts": [
+      "数据要素发展增速为10%（数字案例）"
+    ],
+    "expectedParagraphIndexes": [
+      2
+    ],
+    "expectedRoles": [
+      "other"
+    ],
+    "duplicateGroupKey": null,
+    "isMultiSourceIdentical": false,
+    "contentHash": "a6cf206690db98667dd034f95805679dafc0939f881defe362832d7a3341020c"
+  }
+]

@@ -8,6 +8,7 @@ struct SettingsView: View {
 
     @State private var showAPIKey = false
     @State private var showBaiduAPIKey = false
+    @State private var showSourceTraceToken = false
     @State private var showImporter = false
     @State private var showClearConfirm = false
     @State private var showAbout = false
@@ -18,15 +19,16 @@ struct SettingsView: View {
     @StateObject private var sync = CloudSyncStatus.shared
 
     var body: some View {
-        NavigationStack {
-            Form {
-                syncSection
-                apiSection
-                sourceTraceSection
-                dataSection
-                aboutSection
-            }
-            .navigationTitle("设置")
+        Form {
+            syncSection
+            themeSection
+            apiSection
+            sourceTraceSection
+            sourceTraceServiceSection
+            dataSection
+            aboutSection
+        }
+        .navigationTitle("设置")
             #if os(iOS)
             .sheet(isPresented: $vm.showShareSheet) {
                 if let url = vm.exportedFileURL {
@@ -66,6 +68,23 @@ struct SettingsView: View {
             )) {
                 Button("好的") { vm.errorMessage = nil }
             } message: { Text(vm.errorMessage ?? "") }
+    }
+
+    private var themeSection: some View {
+        Section {
+            Picker("外观", selection: $settings.themePreference) {
+                ForEach(AppThemePreference.allCases) { preference in
+                    Text(preference.title).tag(preference)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("appearance.picker")
+
+            ThemePreviewCard(preference: settings.themePreference)
+        } header: {
+            Text("外观")
+        } footer: {
+            Text("新装默认明亮；柔和暗色不使用纯黑背景与纯白长文正文。")
         }
     }
 
@@ -92,6 +111,33 @@ struct SettingsView: View {
                  ? "百度搜索 Key 已保存在系统钥匙串。识别到选词填空后会自动查找原始发表页并过滤题库、聚合和转载页面。"
                  : "填写百度千帆 API Key 后启用自动溯源。未配置时不影响题目识别、保存和 AI 分析。")
                 .foregroundStyle(settings.hasBaiduSearchAPIKey ? .green : .secondary)
+        }
+    }
+
+    private var sourceTraceServiceSection: some View {
+        Section {
+            TextField("溯源服务地址", text: $settings.sourceTraceServiceBaseURL)
+                .plainTextInput()
+                .accessibilityIdentifier("sourceTrace.serviceBaseURL")
+            HStack {
+                if showSourceTraceToken {
+                    TextField("溯源服务令牌", text: $settings.sourceTraceServiceToken)
+                        .plainTextInput()
+                } else {
+                    SecureField("溯源服务令牌", text: $settings.sourceTraceServiceToken)
+                }
+                Button {
+                    showSourceTraceToken.toggle()
+                } label: {
+                    Image(systemName: showSourceTraceToken ? "eye.slash" : "eye")
+                }
+                .buttonStyle(.plain)
+            }
+            .accessibilityIdentifier("sourceTrace.serviceToken")
+        } header: {
+            Text("来源溯源服务（V2）")
+        } footer: {
+            Text("令牌保存在 Keychain；仅 HTTPS 地址可用（Debug 允许 localhost）。")
         }
     }
 

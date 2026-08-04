@@ -4,6 +4,7 @@ enum BaiduWebSearchError: LocalizedError {
     case missingAPIKey
     case invalidURL
     case httpError(Int)
+    case businessError(code: String, requestID: String?)
     case invalidResponse
 
     var errorDescription: String? {
@@ -14,6 +15,8 @@ enum BaiduWebSearchError: LocalizedError {
             return "百度搜索 API 地址无效。"
         case .httpError(let statusCode):
             return "百度搜索请求失败（HTTP \(statusCode)）。"
+        case .businessError(let code, _):
+            return "百度搜索请求失败（业务错误 code=\(code)）。"
         case .invalidResponse:
             return "百度搜索返回格式无法解析。"
         }
@@ -58,6 +61,14 @@ final class BaiduWebSearchService {
         }
         guard (200...299).contains(http.statusCode) else {
             throw BaiduWebSearchError.httpError(http.statusCode)
+        }
+        // 2xx 业务错误与解码失败区分开
+        if let errorBody = try? JSONDecoder().decode(SearchErrorResponse.self, from: data),
+           !errorBody.code.isEmpty {
+            throw BaiduWebSearchError.businessError(
+                code: errorBody.code,
+                requestID: errorBody.requestID
+            )
         }
         guard let decoded = try? JSONDecoder().decode(SearchResponse.self, from: data) else {
             throw BaiduWebSearchError.invalidResponse
@@ -144,6 +155,24 @@ private extension BaiduWebSearchService {
                 case title, url, website, snippet, content, date, type
                 case webAnchor = "web_anchor"
             }
+        }
+    }
+
+    struct SearchErrorResponse: Decodable {
+        let code: String
+        let message: String
+        let requestID: String?
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            code = (try? container.decodeIfPresent(String.self, forKey: .code)) ?? ""
+            message = (try? container.decodeIfPresent(String.self, forKey: .message)) ?? ""
+            requestID = try? container.decodeIfPresent(String.self, forKey: .requestID)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case code, message
+            case requestID = "request_id"
         }
     }
 }

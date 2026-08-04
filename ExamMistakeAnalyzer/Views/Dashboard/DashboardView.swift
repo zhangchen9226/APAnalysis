@@ -4,42 +4,34 @@ import Charts
 
 struct DashboardView: View {
     @Query(sort: \QuestionRecord.createdAt, order: .reverse) private var records: [QuestionRecord]
-
-    @State private var showAddSheet = false
-    @State private var goToList = false
-    @State private var goToReview = false
+    @EnvironmentObject private var navigation: AppNavigationState
 
     private let vm = DashboardViewModel()
 
     private var metrics: DashboardMetrics { vm.metrics(from: records) }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    metricsGrid
-                    quickActions
-                    if !metrics.typeDistribution.isEmpty {
-                        typeDistributionCard
-                    }
-                    trendCard
+        ScrollView {
+            VStack(spacing: 16) {
+                metricsGrid
+                quickActions
+                if !metrics.typeDistribution.isEmpty {
+                    typeDistributionCard
                 }
-                .padding()
+                trendCard
             }
-            .background(Color.platformGroupedBackground)
-            .navigationTitle("行测错题分析")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showAddSheet = true } label: {
-                        Image(systemName: "plus.circle.fill")
-                    }
+            .padding()
+        }
+        .background(Color.platformGroupedBackground)
+        .navigationTitle("今日")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    navigation.showAddQuestion()
+                } label: {
+                    Image(systemName: "plus.circle.fill")
                 }
             }
-            .sheet(isPresented: $showAddSheet) {
-                AddQuestionView()
-            }
-            .navigationDestination(isPresented: $goToList) { QuestionListView() }
-            .navigationDestination(isPresented: $goToReview) { ReviewView() }
         }
     }
 
@@ -56,9 +48,16 @@ struct DashboardView: View {
     // MARK: - 快捷按钮
     private var quickActions: some View {
         HStack(spacing: 12) {
-            ActionButton(title: "添加错题", systemImage: "plus", tint: .blue) { showAddSheet = true }
-            ActionButton(title: "开始复盘", systemImage: "play.fill", tint: .orange) { goToReview = true }
-            ActionButton(title: "查看列表", systemImage: "list.bullet", tint: .indigo) { goToList = true }
+            ActionButton(title: "添加错题", systemImage: "plus", tint: .blue) {
+                navigation.showAddQuestion()
+            }
+            .accessibilityIdentifier("today.quickCapture")
+            ActionButton(title: "开始复盘", systemImage: "play.fill", tint: .orange) {
+                navigation.selectedSection = .training
+            }
+            ActionButton(title: "查看列表", systemImage: "list.bullet", tint: .indigo) {
+                navigation.selectedSection = .questions
+            }
         }
     }
 
@@ -165,5 +164,6 @@ private struct ActionButton: View {
 #Preview {
     DashboardView()
         .environmentObject(AppSettings())
+        .environmentObject(AppNavigationState())
         .modelContainer(for: QuestionRecord.self, inMemory: true)
 }

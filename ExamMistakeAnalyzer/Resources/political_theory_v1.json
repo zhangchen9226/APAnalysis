@@ -1,0 +1,178 @@
+{
+ "schemaVersion": 1,
+ "reviewedDate": "2026-07-20",
+ "items": [
+  {
+   "id": "pt-01",
+   "category": "理论要点",
+   "title": "（合成）党的创新理论核心要义",
+   "shortExplanation": "合成示例：坚持人民至上，站稳人民立场。",
+   "keyPoints": [
+    "人民至上",
+    "问题导向"
+   ],
+   "publisher": "合成学习平台",
+   "sourceURL": "https://example.gov.cn/theory/01",
+   "publishedDate": "2026-01-01",
+   "effectiveDate": "2026-01-01",
+   "checkedDate": "2026-07-20",
+   "catalogVersion": "1"
+  },
+  {
+   "id": "pt-02",
+   "category": "理论要点",
+   "title": "（合成）高质量发展",
+   "shortExplanation": "合成示例：以高质量发展推进中国式现代化。",
+   "keyPoints": [
+    "新发展理念",
+    "质量第一"
+   ],
+   "publisher": "合成学习平台",
+   "sourceURL": "https://example.gov.cn/theory/02",
+   "publishedDate": "2026-02-01",
+   "effectiveDate": "2026-02-01",
+   "checkedDate": "2026-07-20",
+   "catalogVersion": "1"
+  },
+  {
+   "id": "pt-03",
+   "category": "时政常识",
+   "title": "（合成）基层治理现代化",
+   "shortExplanation": "合成示例：构建共建共治共享的基层治理格局。",
+   "keyPoints": [
+    "党建引领",
+    "数字赋能"
+   ],
+   "publisher": "合成媒体",
+   "sourceURL": "https://example.gov.cn/theory/03",
+   "publishedDate": "2026-03-01",
+   "effectiveDate": null,
+   "checkedDate": "2026-07-20",
+   "catalogVersion": "1"
+  },
+  {
+   "id": "pt-04",
+   "category": "时政常识",
+   "title": "（合成）生态文明建设",
+   "shortExplanation": "合成示例：绿水青山就是金山银山。",
+   "keyPoints": [
+    "绿色发展",
+    "污染防治"
+   ],
+   "publisher": "合成媒体",
+   "sourceURL": "https://example.gov.cn/theory/04",
+   "publishedDate": "2026-04-01",
+   "effectiveDate": null,
+   "checkedDate": "2026-07-20",
+   "catalogVersion": "1"
+  },
+  {
+   "id": "pt-05",
+   "category": "法治思想",
+   "title": "（合成）全面依法治国",
+   "shortExplanation": "合成示例：坚持在法治轨道上推进国家治理现代化。",
+   "keyPoints": [
+    "依宪治国",
+    "公平正义"
+   ],
+   "publisher": "合成学习平台",
+   "sourceURL": "https://example.gov.cn/theory/05",
+   "publishedDate": "2026-05-01",
+   "effectiveDate": "2026-05-01",
+   "checkedDate": "2026-07-20",
+   "catalogVersion": "1"
+  }
+ ],
+ "questions": [
+  {
+   "id": "ptq-01",
+   "itemIDs": [
+    "pt-01"
+   ],
+   "stem": "（合成题）下列哪项最符合“人民至上”的表述？",
+   "options": [
+    "一切为了人民",
+    "利益最大化",
+    "速度优先",
+    "完成指标"
+   ],
+   "correctIndex": 0,
+   "explanation": "人民至上强调一切为了人民。",
+   "sourceIDs": [
+    "pt-01"
+   ]
+  },
+  {
+   "id": "ptq-02",
+   "itemIDs": [
+    "pt-02"
+   ],
+   "stem": "（合成题）推动高质量发展应坚持的发展理念是？",
+   "options": [
+    "新自由主义",
+    "新发展理念",
+    "粗放扩张",
+    "封闭循环"
+   ],
+   "correctIndex": 1,
+   "explanation": "高质量发展落实新发展理念。",
+   "sourceIDs": [
+    "pt-02"
+   ]
+  },
+  {
+   "id": "ptq-03",
+   "itemIDs": [
+    "pt-03"
+   ],
+   "stem": "（合成题）基层治理现代化强调的格局是？",
+   "options": [
+    "共建共治共享",
+    "各管一段",
+    "单一主体",
+    "放任自流"
+   ],
+   "correctIndex": 0,
+   "explanation": "共建共治共享是基层治理的基本格局。",
+   "sourceIDs": [
+    "pt-03"
+   ]
+  },
+  {
+   "id": "ptq-04",
+   "itemIDs": [
+    "pt-04"
+   ],
+   "stem": "（合成题）下列哪项属于生态文明建设要求？",
+   "options": [
+    "竭泽而渔",
+    "先污染后治理",
+    "绿色发展",
+    "无序开发"
+   ],
+   "correctIndex": 2,
+   "explanation": "绿色发展是生态文明建设的内在要求。",
+   "sourceIDs": [
+    "pt-04"
+   ]
+  },
+  {
+   "id": "ptq-05",
+   "itemIDs": [
+    "pt-05"
+   ],
+   "stem": "（合成题）全面依法治国强调在什么轨道上推进治理现代化？",
+   "options": [
+    "法治轨道",
+    "人治轨道",
+    "经验轨道",
+    "运动式轨道"
+   ],
+   "correctIndex": 0,
+   "explanation": "坚持在法治轨道上推进国家治理现代化。",
+   "sourceIDs": [
+    "pt-05"
+   ]
+  }
+ ]
+}

@@ -10,10 +10,6 @@ enum SourceTraceEngine {
     private static let questionBankURLSignals = [
         "tiku", "shiti", "kaoshi", "exam", "question", "daan", "quiz"
     ]
-    private static let trackingQueryNames = [
-        "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
-        "spm", "from", "source"
-    ]
 
     static func isCloze(
         stem: String,
@@ -40,87 +36,48 @@ enum SourceTraceEngine {
     }
 
     static func queries(for stem: String) -> [String] {
-        let withoutInstruction = stem.replacingOccurrences(
-            of: #"^\s*\d+[\.、]\s*|依次填入[^：:。]*[：:]?|填入(?:画|划)?横线[^：:。]*[：:]?|_{2,}|-{2,}"#,
-            with: " ",
-            options: .regularExpression
-        )
-        let cleaned = withoutInstruction
-            .replacingOccurrences(of: #"\s+"#, with: "", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let sentences = cleaned
-            .components(separatedBy: CharacterSet(charactersIn: "。！？；\n"))
-            .map { trimPunctuation($0) }
-            .filter { $0.count >= 18 }
-
-        var passages = sentences.flatMap { sentence -> [String] in
-            guard sentence.count > 35 else { return [sentence] }
-            return [String(sentence.prefix(35)), String(sentence.suffix(35))]
+        var result = [SourceQueryBuilder.primaryQuery(stem: stem)]
+        if let secondary = SourceQueryBuilder.secondaryQuery(stem: stem) {
+            result.append(secondary)
         }
-        if passages.isEmpty {
-            let fallback = trimPunctuation(cleaned)
-            if fallback.count >= 18 {
-                passages = fallback.count > 35
-                    ? [String(fallback.prefix(35)), String(fallback.suffix(35))]
-                    : [fallback]
-            }
-        }
-
-        var seen = Set<String>()
-        return passages
-            .filter { seen.insert($0).inserted }
-            .prefix(3)
-            .map { "\"\($0)\"" }
+        return Array(result.prefix(3))
     }
 
     static func normalizedURL(_ raw: String) -> String? {
-        guard var components = URLComponents(string: raw),
-              let scheme = components.scheme?.lowercased(),
-              ["http", "https"].contains(scheme),
-              components.host != nil else {
-            return nil
-        }
-        components.scheme = scheme
-        components.fragment = nil
-        components.queryItems = components.queryItems?.filter {
-            !trackingQueryNames.contains($0.name.lowercased())
-        }
-        if components.queryItems?.isEmpty == true {
-            components.queryItems = nil
-        }
-        return components.url?.absoluteString
+        SourceCandidateMerger.normalizedURL(raw)
     }
 
     static func rank(
         _ candidates: [SourceCandidate],
         against stem: String
     ) -> [SourceCandidate] {
-        let passages = matchingPassages(for: stem)
-        let compactStem = compactText(stem)
-        var seen = Set<String>()
-
-        return candidates.compactMap { input -> SourceCandidate? in
-            guard let url = normalizedURL(input.url), seen.insert(url).inserted else {
-                return nil
-            }
-            let searchable = input.title + input.siteName + input.snippet
-            guard !questionBankSignals.contains(where: searchable.contains),
-                  !isQuestionBankURL(url) else {
-                return nil
+        let merged = SourceCandidateMerger.merge(candidates)
+            .filter { merged in
+                let searchable = merged.titles.joined()
+                    + merged.siteNames.joined()
+                    + merged.snippets.joined()
+                return !questionBankSignals.contains(where: searchable.contains)
+                    && !isQuestionBankURL(merged.url)
             }
 
-            var candidate = input
-            candidate.url = url
-            candidate.score = relevanceScore(
-                searchable: searchable,
-                compactStem: compactStem,
-                passages: passages
+        return merged.compactMap { merged in
+            let score = SourceEvidenceScorer.score(candidate: merged, against: stem)
+            guard score.coverage > 0 else { return nil }
+            var representative = SourceCandidate(
+                title: merged.titles.first ?? "",
+                url: merged.url,
+                siteName: merged.siteNames.first ?? "",
+                snippet: merged.snippets.joined(separator: " "),
+                publishedAtText: merged.publishedDateTexts.first ?? "",
+                score: score.total
             )
-            if repostSignals.contains(where: searchable.contains) {
-                candidate.exclusionReason = "页面标明转载或其他来源"
-                candidate.score = min(candidate.score, 0.4)
+            if score.repostPenalty > 0 {
+                representative.exclusionReason = "页面标明转载或其他来源"
             }
-            return candidate
+            if !merged.conflicts.isEmpty {
+                representative.exclusionReason = merged.conflicts.joined(separator: "、")
+            }
+            return representative
         }
         .sorted {
             if $0.exclusionReason.isEmpty != $1.exclusionReason.isEmpty {
@@ -142,33 +99,26 @@ enum SourceTraceEngine {
         assessment: SourceAssessment,
         candidates: [SourceCandidate]
     ) -> SourceTraceResult {
+        // V1 只有搜索摘要，没有正文证据：绝不“摘要即确认”。
+        // 只有 V2 正文证据（Task 14）才能写回 legacy .confirmed 投影。
         let normalizedSelectedURL = normalizedURL(assessment.selectedURL)
         let selected = candidates.first {
             normalizedURL($0.url) == normalizedSelectedURL
         }
-        guard assessment.confirmed,
-              !assessment.hasSourceChainGap,
-              assessment.confidence >= 0.75,
-              let selected,
-              selected.exclusionReason.isEmpty,
-              selected.score >= 0.55 else {
-            return SourceTraceResult(
-                status: .unconfirmed,
-                confidence: max(0, min(assessment.confidence, 1)),
-                evidence: assessmentEvidence(assessment),
-                candidates: candidates,
-                checkedAt: .now
-            )
+        var evidence = "较可能来源（仍缺正文/闭链证据）："
+            + assessmentEvidence(assessment)
+        if let selected {
+            evidence = "较可能来源（仍缺正文/闭链证据）：\(selected.title)\n"
+                + assessmentEvidence(assessment)
         }
-
         return SourceTraceResult(
-            status: .confirmed,
-            sourceTitle: selected.title,
-            sourceURL: selected.url,
-            sourceSiteName: selected.siteName,
-            sourcePublishedAtText: selected.publishedAtText,
-            confidence: max(0, min(assessment.confidence, 1)),
-            evidence: assessmentEvidence(assessment),
+            status: .unconfirmed,
+            sourceTitle: selected?.title ?? "",
+            sourceURL: selected?.url ?? "",
+            sourceSiteName: selected?.siteName ?? "",
+            sourcePublishedAtText: selected?.publishedAtText ?? "",
+            confidence: max(0, min(assessment.confidence, SourceEvidenceScorer.thresholds.snippetOnlyConfidenceCeiling)),
+            evidence: evidence,
             candidates: candidates,
             checkedAt: .now
         )
@@ -194,66 +144,4 @@ enum SourceTraceEngine {
         return tokens.contains(where: questionBankURLSignals.contains)
     }
 
-    private static func matchingPassages(for stem: String) -> [String] {
-        let queryPassages = queries(for: stem).map {
-            $0.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
-        }
-        if !queryPassages.isEmpty {
-            return queryPassages
-        }
-
-        let compact = compactText(stem)
-        guard compact.count >= 12 else { return compact.isEmpty ? [] : [compact] }
-        if compact.count <= 24 { return [compact] }
-        return [String(compact.prefix(24)), String(compact.suffix(24))]
-    }
-
-    private static func relevanceScore(
-        searchable: String,
-        compactStem: String,
-        passages: [String]
-    ) -> Double {
-        let compactSearchable = compactText(searchable)
-        let passageHits = passages.filter {
-            compactSearchable.contains(compactText($0))
-        }.count
-        let passageScore = Double(passageHits) / Double(max(passages.count, 1))
-
-        let anchors = anchors(from: compactStem, length: 12)
-        let anchorHits = anchors.filter(compactSearchable.contains).count
-        let anchorScore = Double(anchorHits) / Double(max(anchors.count, 1))
-
-        return min(1, passageScore * 0.65 + anchorScore * 0.35)
-    }
-
-    private static func anchors(from text: String, length: Int) -> [String] {
-        guard text.count >= length else { return text.isEmpty ? [] : [text] }
-        if text.count <= length * 2 {
-            return [String(text.prefix(length)), String(text.suffix(length))]
-        }
-        let middleStart = text.index(
-            text.startIndex,
-            offsetBy: max(0, text.count / 2 - length / 2)
-        )
-        let middleEnd = text.index(middleStart, offsetBy: length)
-        return [
-            String(text.prefix(length)),
-            String(text[middleStart..<middleEnd]),
-            String(text.suffix(length))
-        ]
-    }
-
-    private static func compactText(_ text: String) -> String {
-        text.replacingOccurrences(
-            of: #"[^\p{Han}A-Za-z0-9]"#,
-            with: "",
-            options: .regularExpression
-        )
-    }
-
-    private static func trimPunctuation(_ text: String) -> String {
-        text.trimmingCharacters(
-            in: .whitespacesAndNewlines.union(.punctuationCharacters)
-        )
-    }
 }
