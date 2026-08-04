@@ -46,6 +46,8 @@ final class QuestionDraft: ObservableObject, Identifiable {
     @Published var recognitionState: RecognitionState = .pending
     @Published var questionSubtype: QuestionSubtype?
     @Published var sourceTraceResult = SourceTraceResult(status: .pending)
+    /// 每题的 AI 分析状态（草稿期展示用）。
+    @Published var analysisJobState: AnalysisJobState = .none
 
     init(image: PlatformImage? = nil) {
         self.image = image
@@ -109,6 +111,8 @@ final class AddQuestionViewModel: ObservableObject {
 
     @Published var drafts: [QuestionDraft] = []
     @Published var captureStep: CaptureStep = .importStep
+    @Published var isSaving = false
+    @Published var savedResult: CaptureSaveResult?
     @Published var isRecognizingBatch = false
     @Published var recognitionProgress = 0
     @Published var isAnalyzing = false
@@ -296,6 +300,8 @@ final class AddQuestionViewModel: ObservableObject {
         storage: StorageService? = nil,
         settings: AppSettings? = nil
     ) async throws -> CaptureSaveResult {
+        isSaving = true
+        defer { isSaving = false }
         let preparation = prepareSave()
         let records = preparation.validRecords
         let createdFiles = records.compactMap(\.imageFileName)
@@ -324,8 +330,60 @@ final class AddQuestionViewModel: ObservableObject {
         result.savedCount = records.count
         result.invalidDraftIndexes = preparation.invalidDraftIndexes
         result.needsReviewIndexes = preparation.needsReviewIndexes
+        savedResult = result
         return result
     }
+
+    // MARK: - 三步导航
+
+    func beginVerification() {
+        guard !drafts.isEmpty else { return }
+        captureStep = .verify(index: 0)
+    }
+
+    func goToPreviousDraft() {
+        if case .verify(let index) = captureStep, index > 0 {
+            captureStep = .verify(index: index - 1)
+        } else {
+            captureStep = .importStep
+        }
+    }
+
+    func goToNextDraft() {
+        if case .verify(let index) = captureStep {
+            if index + 1 < drafts.count {
+                captureStep = .verify(index: index + 1)
+            } else {
+                captureStep = .save
+            }
+        }
+    }
+
+    func goToVerify(at index: Int) {
+        guard drafts.indices.contains(index) else { return }
+        captureStep = .verify(index: index)
+    }
+
+    func goToSaveStep() {
+        captureStep = .save
+    }
+
+    #if DEBUG
+    /// UI 测试夹具：注入 2 个有效 + 1 个无效草稿，跳过相册权限并直接进入校对页。
+    func loadCaptureFixtureMixed() {
+        drafts.removeAll()
+        for index in 0..<2 {
+            let draft = QuestionDraft(image: nil)
+            draft.questionStem = "UI 测试有效题干 \(index)"
+            draft.recognitionState = .recognized
+            drafts.append(draft)
+        }
+        let invalid = QuestionDraft(image: nil)
+        invalid.recognitionState = .recognized
+        drafts.append(invalid)
+        captureStep = .verify(index: 0)
+    }
+    #endif
 
     // MARK: - 后台分析队列
 

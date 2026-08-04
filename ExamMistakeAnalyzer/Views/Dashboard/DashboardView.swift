@@ -51,6 +51,7 @@ struct DashboardView: View {
             ActionButton(title: "添加错题", systemImage: "plus", tint: .blue) {
                 navigation.showAddQuestion()
             }
+            .accessibilityIdentifier("today.quickCapture")
             ActionButton(title: "开始复盘", systemImage: "play.fill", tint: .orange) {
                 navigation.selectedSection = .training
             }
