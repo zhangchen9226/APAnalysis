@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 enum DeepSeekError: LocalizedError {
     case missingAPIKey
@@ -33,6 +34,10 @@ final class DeepSeekService {
     private let model: String
     private let baseURL: String
     private let session: URLSession
+    private let logger = Logger(
+        subsystem: "com.zhangchen.apanalysis",
+        category: "DeepSeekAnalysisV2"
+    )
 
     init(apiKey: String,
          model: String = "deepseek-chat",
@@ -423,6 +428,49 @@ final class DeepSeekService {
         return try? JSONDecoder().decode(AIAnalysisResult.self, from: data)
     }
 
+    // MARK: - 分析 V2
+
+    /// 构建一次 V2 请求（纯函数，便于测试断言 max_tokens / JSON 格式 / 温度）。
+    static func makeAnalysisV2Request(
+        input: AnalysisInput,
+        mode: AnalysisRequestMode,
+        core: AIAnalysisV2? = nil,
+        repairContext: AnalysisV2RepairContext? = nil,
+        maxTokensOverride: Int? = nil
+    ) throws -> DeepSeekAnalysisV2Request {
+        let maxTokens: Int
+        switch mode {
+        case .core:
+            maxTokens = 1_000
+        case .details:
+            maxTokens = (input.questionType == .shuliang || input.questionType == .ziliao) ? 1_400 : 1_200
+        case .repair:
+            maxTokens = maxTokensOverride ?? 1_000
+        }
+        return DeepSeekAnalysisV2Request(
+            maxTokens: maxTokens,
+            temperature: mode == .repair ? 0 : 0.2,
+            responseFormat: .init(type: "json_object"),
+            systemPrompt: PromptBuilder.analysisV2SystemPrompt(mode: mode),
+            userPrompt: PromptBuilder.analysisV2(
+                input: input,
+                mode: mode,
+                core: core,
+                repairContext: repairContext
+            )
+        )
+    }
+
+    /// 解码 V2 分析 JSON（兼容代码块包裹与前后杂文）。
+    static func decodeAnalysisV2(from content: String) -> AIAnalysisV2? {
+        let cleaned = stripCodeFence(content)
+        guard let jsonString = extractJSONObject(from: cleaned),
+              let data = jsonString.data(using: .utf8) else {
+            return nil
+        }
+        return try? JSONDecoder().decode(AIAnalysisV2.self, from: data)
+    }
+
     private static func stripCodeFence(_ text: String) -> String {
         var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.hasPrefix("```") {
@@ -443,6 +491,96 @@ final class DeepSeekService {
     }
 }
 
+// MARK: - AnalysisV2Client
+
+extension DeepSeekService: AnalysisV2Client {
+    func requestAnalysisV2(input: AnalysisInput, mode: AnalysisRequestMode) async throws -> DeepSeekAnalysisResponse {
+        let request = try Self.makeAnalysisV2Request(input: input, mode: mode)
+        return try await sendAnalysisV2(request, input: input, mode: mode)
+    }
+
+    func requestDetails(input: AnalysisInput, core: AIAnalysisV2) async throws -> DeepSeekAnalysisResponse {
+        let request = try Self.makeAnalysisV2Request(input: input, mode: .details, core: core)
+        return try await sendAnalysisV2(request, input: input, mode: .details)
+    }
+
+    func repairAnalysisV2(
+        input: AnalysisInput,
+        invalid: String,
+        validationErrors: [AnalysisValidationError]
+    ) async throws -> DeepSeekAnalysisResponse {
+        let request = try Self.makeAnalysisV2Request(
+            input: input,
+            mode: .repair,
+            repairContext: .init(invalidJSON: invalid, validationErrors: validationErrors)
+        )
+        return try await sendAnalysisV2(request, input: input, mode: .repair)
+    }
+
+    private func sendAnalysisV2(
+        _ request: DeepSeekAnalysisV2Request,
+        input: AnalysisInput,
+        mode: AnalysisRequestMode
+    ) async throws -> DeepSeekAnalysisResponse {
+        guard !apiKey.trimmingCharacters(in: .whitespaces).isEmpty else {
+            throw DeepSeekError.missingAPIKey
+        }
+        guard let url = URL(string: baseURL) else {
+            throw DeepSeekError.invalidURL
+        }
+
+        let body = ChatRequest(
+            model: model,
+            messages: [
+                .init(role: "system", content: request.systemPrompt),
+                .init(role: "user", content: request.userPrompt)
+            ],
+            temperature: request.temperature,
+            response_format: .init(type: request.responseFormat.type),
+            max_tokens: request.maxTokens
+        )
+
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = "POST"
+        urlRequest.timeoutInterval = 60
+        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        urlRequest.httpBody = try JSONEncoder().encode(body)
+
+        let start = Date()
+        let (data, response) = try await session.data(for: urlRequest)
+        let latency = Int(Date().timeIntervalSince(start) * 1_000)
+
+        guard let http = response as? HTTPURLResponse else {
+            throw DeepSeekError.emptyResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            throw DeepSeekError.httpError(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+        }
+
+        let chatResponse = try JSONDecoder().decode(ChatResponse.self, from: data)
+        guard let content = chatResponse.choices.first?.message.content,
+              !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw DeepSeekError.emptyResponse
+        }
+
+        let metadata = AnalysisRequestMetadata(
+            finishReason: chatResponse.choices.first?.finish_reason ?? "",
+            promptTokens: chatResponse.usage?.prompt_tokens ?? 0,
+            completionTokens: chatResponse.usage?.completion_tokens ?? 0,
+            requestID: chatResponse.id ?? "",
+            latencyMilliseconds: latency
+        )
+
+        // 只记录请求 ID、模式、题型与计数，绝不记录题干、密钥或响应正文。
+        logger.debug(
+            "analysisV2 finished requestID=\(metadata.requestID, privacy: .public) mode=\(mode.rawValue, privacy: .public) type=\(input.questionType.rawValue, privacy: .public) promptTokens=\(metadata.promptTokens) completionTokens=\(metadata.completionTokens) latencyMs=\(metadata.latencyMilliseconds) finishReason=\(metadata.finishReason, privacy: .public)"
+        )
+
+        return DeepSeekAnalysisResponse(content: content, metadata: metadata)
+    }
+}
+
 // MARK: - 请求/响应 DTO
 private extension DeepSeekService {
     struct ChatRequest: Encodable {
@@ -450,6 +588,7 @@ private extension DeepSeekService {
         let messages: [Message]
         let temperature: Double
         let response_format: ResponseFormat?
+        let max_tokens: Int? = nil
 
         struct Message: Encodable {
             let role: String
@@ -462,11 +601,18 @@ private extension DeepSeekService {
 
     struct ChatResponse: Decodable {
         let choices: [Choice]
+        let usage: Usage?
+        let id: String?
         struct Choice: Decodable {
             let message: Message
+            let finish_reason: String?
         }
         struct Message: Decodable {
             let content: String?
+        }
+        struct Usage: Decodable {
+            let prompt_tokens: Int?
+            let completion_tokens: Int?
         }
     }
 
@@ -501,6 +647,21 @@ private extension DeepSeekService {
             }
         }
     }
+}
+
+// MARK: - 分析 V2 请求 DTO
+
+/// 一次 V2 请求的可测试描述（不含密钥与题干原文之外的敏感内容）。
+struct DeepSeekAnalysisV2Request: Equatable {
+    var maxTokens: Int
+    var temperature: Double
+    var responseFormat: DeepSeekResponseFormat
+    var systemPrompt: String
+    var userPrompt: String
+}
+
+struct DeepSeekResponseFormat: Equatable {
+    var type: String
 }
 
 /// DeepSeek 视觉识别返回的结构化结果（题干 + 选项 + 原始转写）。

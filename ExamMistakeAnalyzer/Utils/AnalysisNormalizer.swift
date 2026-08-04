@@ -190,3 +190,10 @@ struct AnalysisNormalizer {
         }
     }
 }
+
+extension String {
+    /// 分析相关代码共用的去首尾空白（模块内共享，避免各文件重复定义）。
+    var whitespaceTrimmed: String {
+        trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}

@@ -167,9 +167,3 @@ enum AnalysisValidator {
         return trimmed.isEmpty ? trimmed : String(trimmed.prefix(1))
     }
 }
-
-private extension String {
-    var whitespaceTrimmed: String {
-        trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
