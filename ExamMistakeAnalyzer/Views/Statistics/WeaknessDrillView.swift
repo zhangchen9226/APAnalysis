@@ -127,39 +127,37 @@ struct WeaknessDrillView: View {
     @StateObject private var vm = WeaknessDrillViewModel()
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    infoCard
-                    generateButton
+        ScrollView {
+            VStack(spacing: 16) {
+                infoCard
+                generateButton
 
-                    if let error = vm.errorMessage {
-                        Text(error).foregroundStyle(.red).font(.callout)
-                    }
-
-                    if vm.isLoading {
-                        VStack(spacing: 12) {
-                            ProgressView()
-                            Text("AI 正在根据你的薄弱环节出题，请稍候…")
-                                .font(.callout).foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 40)
-                    }
-
-                    if !vm.practiceContent.isEmpty {
-                        practiceCard
-                    }
-                    if !vm.questions.isEmpty {
-                        questionsCard
-                    }
+                if let error = vm.errorMessage {
+                    Text(error).foregroundStyle(.red).font(.callout)
                 }
-                .padding()
+
+                if vm.isLoading {
+                    VStack(spacing: 12) {
+                        ProgressView()
+                        Text("AI 正在根据你的薄弱环节出题，请稍候…")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+                }
+
+                if !vm.practiceContent.isEmpty {
+                    practiceCard
+                }
+                if !vm.questions.isEmpty {
+                    questionsCard
+                }
             }
-            .background(Color.platformGroupedBackground)
-            .navigationTitle("薄弱专项训练")
-            .inlineNavigationTitle()
         }
+        .padding()
+        .background(Color.platformGroupedBackground)
+        .navigationTitle("薄弱专项训练")
+        .inlineNavigationTitle()
     }
 
     private var infoCard: some View {

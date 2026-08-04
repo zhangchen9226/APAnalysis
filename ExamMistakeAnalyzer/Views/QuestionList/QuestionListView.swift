@@ -3,56 +3,57 @@ import SwiftData
 
 struct QuestionListView: View {
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var navigation: AppNavigationState
     @Query(sort: \QuestionRecord.createdAt, order: .reverse) private var records: [QuestionRecord]
 
     @StateObject private var vm = QuestionListViewModel()
-    @State private var showAddSheet = false
 
     private var filtered: [QuestionRecord] { vm.filtered(records) }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if records.isEmpty {
-                    EmptyStateView(
-                        systemImage: "tray",
-                        title: "还没有错题",
-                        subtitle: "点击右上角 + 添加你的第一道错题"
-                    )
-                } else {
-                    List {
-                        filterBar
-                        ForEach(filtered) { record in
-                            NavigationLink {
-                                QuestionDetailView(record: record)
-                            } label: {
-                                QuestionRowView(record: record)
-                            }
+        Group {
+            if records.isEmpty {
+                EmptyStateView(
+                    systemImage: "tray",
+                    title: "还没有错题",
+                    subtitle: "点击右上角 + 添加你的第一道错题"
+                )
+            } else {
+                List {
+                    filterBar
+                    ForEach(filtered) { record in
+                        NavigationLink {
+                            QuestionDetailView(record: record)
+                        } label: {
+                            QuestionRowView(record: record)
                         }
-                        .onDelete(perform: delete)
+                    }
+                    .onDelete(perform: delete)
 
-                        if filtered.isEmpty {
-                            Text("没有符合筛选条件的错题")
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .center)
-                        }
-                    }
-                    .platformGroupedListStyle()
-                }
-            }
-            .navigationTitle("错题列表")
-            .searchable(text: $vm.searchText, prompt: "搜索题干或标签")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showAddSheet = true } label: { Image(systemName: "plus") }
-                }
-                if vm.hasActiveFilter {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("清除筛选") { vm.clearFilters() }
+                    if filtered.isEmpty {
+                        Text("没有符合筛选条件的错题")
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
                     }
                 }
+                .platformGroupedListStyle()
             }
-            .sheet(isPresented: $showAddSheet) { AddQuestionView() }
+        }
+        .navigationTitle("错题列表")
+        .searchable(text: $vm.searchText, prompt: "搜索题干或标签")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    navigation.showAddQuestion()
+                } label: {
+                    Image(systemName: "plus")
+                }
+            }
+            if vm.hasActiveFilter {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("清除筛选") { vm.clearFilters() }
+                }
+            }
         }
     }
 

@@ -161,38 +161,36 @@ struct PeriodicReviewView: View {
     @StateObject private var vm = PeriodicReviewViewModel()
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    periodPicker
-                    generateButton
+        ScrollView {
+            VStack(spacing: 16) {
+                periodPicker
+                generateButton
 
-                    if let error = vm.errorMessage {
-                        Text(error).foregroundStyle(.red).font(.callout)
-                    }
-
-                    if vm.isLoading {
-                        VStack(spacing: 12) {
-                            ProgressView()
-                            Text("AI 正在生成阶段性复盘报告，请稍候…")
-                                .font(.callout).foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 40)
-                    }
-
-                    if let report = vm.reportV2 {
-                        reportCardV2(report)
-                    } else if !vm.report.isEmpty {
-                        reportCard
-                    }
+                if let error = vm.errorMessage {
+                    Text(error).foregroundStyle(.red).font(.callout)
                 }
-                .padding()
+
+                if vm.isLoading {
+                    VStack(spacing: 12) {
+                        ProgressView()
+                        Text("AI 正在生成阶段性复盘报告，请稍候…")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+                }
+
+                if let report = vm.reportV2 {
+                    reportCardV2(report)
+                } else if !vm.report.isEmpty {
+                    reportCard
+                }
             }
-            .background(Color.platformGroupedBackground)
-            .navigationTitle("阶段性复盘")
-            .inlineNavigationTitle()
         }
+        .padding()
+        .background(Color.platformGroupedBackground)
+        .navigationTitle("阶段性复盘")
+        .inlineNavigationTitle()
     }
 
     private var periodPicker: some View {

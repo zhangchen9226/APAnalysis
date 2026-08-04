@@ -4,6 +4,7 @@ import SwiftData
 @main
 struct ExamMistakeAnalyzerApp: App {
     @StateObject private var settings = AppSettings()
+    @StateObject private var navigation = AppNavigationState()
 
     /// SwiftData 容器：默认启用 iCloud + CloudKit Private DB 自动同步文本类错题数据。
     /// 图片不进 SwiftData/CloudKit（见 ImageFileStorage），只同步小字符串字段。
@@ -47,6 +48,7 @@ struct ExamMistakeAnalyzerApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(settings)
+                .environmentObject(navigation)
         }
         .modelContainer(container)
         #if os(macOS)

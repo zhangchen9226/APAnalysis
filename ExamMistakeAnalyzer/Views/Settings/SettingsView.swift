@@ -18,15 +18,14 @@ struct SettingsView: View {
     @StateObject private var sync = CloudSyncStatus.shared
 
     var body: some View {
-        NavigationStack {
-            Form {
-                syncSection
-                apiSection
-                sourceTraceSection
-                dataSection
-                aboutSection
-            }
-            .navigationTitle("设置")
+        Form {
+            syncSection
+            apiSection
+            sourceTraceSection
+            dataSection
+            aboutSection
+        }
+        .navigationTitle("设置")
             #if os(iOS)
             .sheet(isPresented: $vm.showShareSheet) {
                 if let url = vm.exportedFileURL {
@@ -66,7 +65,6 @@ struct SettingsView: View {
             )) {
                 Button("好的") { vm.errorMessage = nil }
             } message: { Text(vm.errorMessage ?? "") }
-        }
     }
 
     private var sourceTraceSection: some View {

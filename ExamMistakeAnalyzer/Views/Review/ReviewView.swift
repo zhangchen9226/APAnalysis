@@ -11,26 +11,24 @@ struct ReviewView: View {
     private var storage: StorageService { StorageService(context: modelContext) }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if !started {
-                    startScreen
-                } else if vm.finished {
-                    finishScreen
-                } else if let record = vm.current {
-                    reviewScreen(record)
-                }
+        Group {
+            if !started {
+                startScreen
+            } else if vm.finished {
+                finishScreen
+            } else if let record = vm.current {
+                reviewScreen(record)
             }
-            .navigationTitle("复盘训练")
-            .inlineNavigationTitle()
-            .toolbar {
-                if started && !vm.finished {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("结束") { started = false }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Text(vm.progressText).font(.caption).foregroundStyle(.secondary)
-                    }
+        }
+        .navigationTitle("复盘训练")
+        .inlineNavigationTitle()
+        .toolbar {
+            if started && !vm.finished {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("结束") { started = false }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Text(vm.progressText).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }

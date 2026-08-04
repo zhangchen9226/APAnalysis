@@ -62,8 +62,7 @@ struct ShenlunMaterialView: View {
     @StateObject private var model = ShenlunMaterialModel()
 
     var body: some View {
-        NavigationStack {
-            List {
+        List {
                 Section {
                     Button {
                         Task { await model.analyzeLatest(settings: settings) }
@@ -136,7 +135,6 @@ struct ShenlunMaterialView: View {
                 ShenlunArticleDetailView(article: article, model: model)
                     .environmentObject(settings)
             }
-        }
     }
 }
 
