@@ -24,6 +24,11 @@ struct TrainingHubView: View {
             } label: {
                 Label("阶段性复盘", systemImage: "chart.bar.xaxis")
             }
+            NavigationLink {
+                ExamPaperReviewListView()
+            } label: {
+                Label("套卷复盘", systemImage: "doc.text")
+            }
         }
         .navigationTitle("训练")
     }
