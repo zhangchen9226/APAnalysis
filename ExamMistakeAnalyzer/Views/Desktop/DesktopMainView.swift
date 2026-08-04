@@ -60,7 +60,7 @@ struct DesktopMainView: View {
     private var content: some View {
         switch navigation.selectedSection {
         case .today:
-            NavigationStack { DashboardView() }
+            NavigationStack { TodayView() }
         case .questions:
             DesktopQuestionList(selection: $selectedRecord)
         case .training:

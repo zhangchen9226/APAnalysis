@@ -14,6 +14,8 @@ final class AppSettings: ObservableObject {
         static let themePreference = "app_theme_preference"
         static let sourceTraceServiceBaseURL = "source_trace_service_base_url"
         static let sourceTraceServiceToken = "source_trace_service_token"
+        static let examDate = "study_exam_date"
+        static let dailyStudyMinutes = "study_daily_minutes"
     }
 
     private let defaults: UserDefaults
@@ -47,6 +49,18 @@ final class AppSettings: ObservableObject {
     @Published var themePreference: AppThemePreference {
         didSet { defaults.set(themePreference.rawValue, forKey: Keys.themePreference) }
     }
+    @Published var examDate: Date? {
+        didSet {
+            if let examDate {
+                defaults.set(examDate.timeIntervalSince1970, forKey: Keys.examDate)
+            } else {
+                defaults.removeObject(forKey: Keys.examDate)
+            }
+        }
+    }
+    @Published var dailyStudyMinutes: Int {
+        didSet { defaults.set(dailyStudyMinutes, forKey: Keys.dailyStudyMinutes) }
+    }
 
     init(defaults: UserDefaults = .standard, keychain: KeychainStoring = KeychainStore()) {
         self.defaults = defaults
@@ -62,6 +76,9 @@ final class AppSettings: ObservableObject {
         self.sourceTraceServiceToken = keychain.load(Keys.sourceTraceServiceToken) ?? ""
         self.themePreference = defaults.string(forKey: Keys.themePreference)
             .flatMap(AppThemePreference.init(rawValue:)) ?? .light
+        let storedExamDate = defaults.object(forKey: Keys.examDate) as? TimeInterval
+        self.examDate = storedExamDate.map { Date(timeIntervalSince1970: $0) }
+        self.dailyStudyMinutes = defaults.object(forKey: Keys.dailyStudyMinutes) as? Int ?? 45
     }
 
     var hasAPIKey: Bool {

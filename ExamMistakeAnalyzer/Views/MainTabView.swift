@@ -5,7 +5,7 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: $navigation.selectedSection) {
-            NavigationStack { DashboardView() }
+            NavigationStack { TodayView() }
                 .tabItem { Label(AppSection.today.title, systemImage: AppSection.today.systemImage) }
                 .tag(AppSection.today)
 
