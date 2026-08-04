@@ -6,6 +6,16 @@
 	objectVersion = 70;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		PROXYTEST0000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PRJ0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = TGT0000000000000000000002;
+			remoteInfo = ExamMistakeAnalyzer;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		PRD0000000000000000000003 /* ExamMistakeAnalyzer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ExamMistakeAnalyzer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		PRDTEST0000000000000000001 /* ExamMistakeAnalyzerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ExamMistakeAnalyzerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -24,7 +34,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		PHSTEST00000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		PHSTEST00000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -72,10 +88,18 @@
 		TGTTEST000000000000000001 /* ExamMistakeAnalyzerTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = CFGTEST000000000000000001 /* Build configuration list for PBXNativeTarget "ExamMistakeAnalyzerTests" */;
-			buildPhases = (PHSTESTSRC000000000000001 /* Sources */, PHSTEST00000000000000001 /* Frameworks */);
-			buildRules = ();
-			dependencies = (DEPTEST00000000000000001 /* PBXTargetDependency */);
-			fileSystemSynchronizedGroups = (SYNTEST000000000000000001 /* ExamMistakeAnalyzerTests */);
+			buildPhases = (
+				PHSTESTSRC000000000000001 /* Sources */,
+				PHSTEST00000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DEPTEST00000000000000001 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				SYNTEST000000000000000001 /* ExamMistakeAnalyzerTests */,
+			);
 			name = ExamMistakeAnalyzerTests;
 			productName = ExamMistakeAnalyzerTests;
 			productReference = PRDTEST0000000000000000001 /* ExamMistakeAnalyzerTests.xctest */;
@@ -94,7 +118,10 @@
 					TGT0000000000000000000002 = {
 						CreatedOnToolsVersion = 26.0;
 					};
-					TGTTEST000000000000000001 = { CreatedOnToolsVersion = 26.0; TestTargetID = TGT0000000000000000000002; };
+					TGTTEST000000000000000001 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = TGT0000000000000000000002;
+					};
 				};
 			};
 			buildConfigurationList = CFG0000000000000000000007 /* Build configuration list for PBXProject "ExamMistakeAnalyzer" */;
@@ -135,15 +162,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		PHSTESTSRC000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		PHSTESTSRC000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
-/* Begin PBXContainerItemProxy section */
-		PROXYTEST0000000000000001 = {isa = PBXContainerItemProxy; containerPortal = PRJ0000000000000000000001 /* Project object */; proxyType = 1; remoteGlobalIDString = TGT0000000000000000000002; remoteInfo = ExamMistakeAnalyzer; };
-/* End PBXContainerItemProxy section */
-
 /* Begin PBXTargetDependency section */
-		DEPTEST00000000000000001 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = TGT0000000000000000000002 /* ExamMistakeAnalyzer */; targetProxy = PROXYTEST0000000000000001; };
+		DEPTEST00000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = TGT0000000000000000000002 /* ExamMistakeAnalyzer */;
+			targetProxy = PROXYTEST0000000000000001 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -350,10 +383,38 @@
 			};
 			name = Release;
 		};
-		BCFTESTDEBUG0000000000001 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MACOSX_DEPLOYMENT_TARGET = 14.0; PRODUCT_BUNDLE_IDENTIFIER = com.zhangchen.apanalysis.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = auto; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx"; SWIFT_VERSION = 5.0; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ExamMistakeAnalyzer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ExamMistakeAnalyzer"; };
+		BCFTESTDEBUG0000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhangchen.apanalysis.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ExamMistakeAnalyzer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ExamMistakeAnalyzer";
+			};
 			name = Debug;
 		};
-		BCFTESTRELEASE00000000001 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MACOSX_DEPLOYMENT_TARGET = 14.0; PRODUCT_BUNDLE_IDENTIFIER = com.zhangchen.apanalysis.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = auto; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx"; SWIFT_VERSION = 5.0; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ExamMistakeAnalyzer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ExamMistakeAnalyzer"; };
+		BCFTESTRELEASE00000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhangchen.apanalysis.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ExamMistakeAnalyzer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ExamMistakeAnalyzer";
+			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
@@ -377,7 +438,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		CFGTEST000000000000000001 /* Build configuration list for PBXNativeTarget "ExamMistakeAnalyzerTests" */ = {isa = XCConfigurationList; buildConfigurations = (BCFTESTDEBUG0000000000001 /* Debug */, BCFTESTRELEASE00000000001 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		CFGTEST000000000000000001 /* Build configuration list for PBXNativeTarget "ExamMistakeAnalyzerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BCFTESTDEBUG0000000000001 /* Debug */,
+				BCFTESTRELEASE00000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
 	rootObject = PRJ0000000000000000000001 /* Project object */;
