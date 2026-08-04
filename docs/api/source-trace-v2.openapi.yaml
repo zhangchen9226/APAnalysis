@@ -1,0 +1,231 @@
+openapi: 3.0.3
+info:
+  title: APAnalysis Source Trace V2
+  version: 2.0.0
+  description: >
+    受控后端提供候选网页抓取、正文证据抽取与来源图构建。
+    App 只持久化结构化证据与短摘录（≤160 字符），后端绝不向 App 返回完整文章正文。
+servers:
+  - url: https://source-trace.example.com
+security:
+  - bearerAuth: []
+paths:
+  /v2/source-traces:
+    post:
+      operationId: traceSource
+      summary: 对一道选词填空/错题题干执行来源溯源
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TraceRequest'
+      responses:
+        '200':
+          description: 溯源完成（包含证据与决策）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceTraceArtifactV2'
+        '401':
+          description: 未授权（token 缺失/过期）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: 请求字段不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '429':
+          description: 超过用户/站点速率预算
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '503':
+          description: 搜索提供方或抓取服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '504':
+          description: 后端超时（20 秒预算内未完成）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    TraceRequest:
+      type: object
+      required: [stemHash, queryFragments]
+      properties:
+        stemHash:
+          type: string
+          description: 归一化题干哈希（后端不保存题干原文）
+        queryFragments:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: string
+        options:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+        correctAnswer:
+          type: string
+          maxLength: 1
+    SourceTraceArtifactV2:
+      type: object
+      required: [schemaVersion, stemHash, attemptID, queryRuns, candidates, edges, decision, createdAt]
+      properties:
+        schemaVersion:
+          type: integer
+          const: 2
+        stemHash:
+          type: string
+        attemptID:
+          type: string
+        queryRuns:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchRunEvidence'
+        candidates:
+          type: array
+          maxItems: 40
+          items:
+            $ref: '#/components/schemas/CandidatePageEvidence'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProvenanceEdge'
+        decision:
+          $ref: '#/components/schemas/SourceTraceDecisionV2'
+        createdAt:
+          type: string
+          format: date-time
+    SearchRunEvidence:
+      type: object
+      required: [query, provider, requestID, candidateIDs, status]
+      properties:
+        query:
+          type: string
+        provider:
+          type: string
+        requestID:
+          type: string
+        candidateIDs:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+    CandidatePageEvidence:
+      type: object
+      required: [id, url, title, siteName, fetchStatus, bodyCoverage, anchors, evidence]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          format: uri
+        finalURL:
+          type: string
+          format: uri
+        title:
+          type: string
+        siteName:
+          type: string
+        publishedDateText:
+          type: string
+        fetchStatus:
+          $ref: '#/components/schemas/CandidateFetchStatus'
+        bodyCoverage:
+          type: number
+          minimum: 0
+          maximum: 1
+        anchors:
+          type: array
+          minItems: 0
+          maxItems: 4
+          items:
+            type: string
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/TraceEvidence'
+    TraceEvidence:
+      type: object
+      required: [kind, excerpt, pageID]
+      properties:
+        kind:
+          $ref: '#/components/schemas/TraceEvidenceKind'
+        excerpt:
+          type: string
+          maxLength: 160
+        pageID:
+          type: string
+    ProvenanceEdge:
+      type: object
+      required: [fromPageID, toPageID, kind]
+      properties:
+        fromPageID:
+          type: string
+        toPageID:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ProvenanceEdgeKind'
+    SourceTraceDecisionV2:
+      type: object
+      required: [resolution, confidence, hasUnresolvedUpstream, reasonCodes, evidenceFamilies]
+      properties:
+        resolution:
+          $ref: '#/components/schemas/SourceTraceResolution'
+        selectedCandidateID:
+          type: string
+          nullable: true
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        hasUnresolvedUpstream:
+          type: boolean
+        reasonCodes:
+          type: array
+          items:
+            type: string
+        evidenceFamilies:
+          type: array
+          items:
+            type: string
+    SourceTraceResolution:
+      type: string
+      enum: [verifiedSource, probableSource, unresolved, notFound, accessRestricted]
+    CandidateFetchStatus:
+      type: string
+      enum: [notFetched, succeeded, failed, skipped, blocked]
+    TraceEvidenceKind:
+      type: string
+      enum: [canonical, redirect, byline, publishedDate, bodyMatch, repost, sourceHint, siteAuthority]
+    ProvenanceEdgeKind:
+      type: string
+      enum: [redirect, canonical, explicitSource, sameText]
+    ErrorBody:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
