@@ -12,6 +12,8 @@ final class AppSettings: ObservableObject {
         static let baseURL = "deepseek_base_url"
         static let baiduSearchAPIKey = "baidu_search_api_key"
         static let themePreference = "app_theme_preference"
+        static let sourceTraceServiceBaseURL = "source_trace_service_base_url"
+        static let sourceTraceServiceToken = "source_trace_service_token"
     }
 
     private let defaults: UserDefaults
@@ -33,6 +35,14 @@ final class AppSettings: ObservableObject {
     @Published var baiduSearchAPIKey: String {
         didSet { keychain.save(baiduSearchAPIKey, for: Keys.baiduSearchAPIKey) }
     }
+    /// 受控溯源服务地址（UserDefaults）。
+    @Published var sourceTraceServiceBaseURL: String {
+        didSet { defaults.set(sourceTraceServiceBaseURL, forKey: Keys.sourceTraceServiceBaseURL) }
+    }
+    /// 每用户/每安装的短期溯源服务令牌（Keychain），绝不编译进 App。
+    @Published var sourceTraceServiceToken: String {
+        didSet { keychain.save(sourceTraceServiceToken, for: Keys.sourceTraceServiceToken) }
+    }
     /// 外观偏好：新装默认明亮。
     @Published var themePreference: AppThemePreference {
         didSet { defaults.set(themePreference.rawValue, forKey: Keys.themePreference) }
@@ -47,6 +57,9 @@ final class AppSettings: ObservableObject {
         self.baseURL = defaults.string(forKey: Keys.baseURL)
             ?? "https://api.deepseek.com/v1/chat/completions"
         self.baiduSearchAPIKey = keychain.load(Keys.baiduSearchAPIKey) ?? ""
+        self.sourceTraceServiceBaseURL = defaults.string(forKey: Keys.sourceTraceServiceBaseURL)
+            ?? "https://source-trace.example.com"
+        self.sourceTraceServiceToken = keychain.load(Keys.sourceTraceServiceToken) ?? ""
         self.themePreference = defaults.string(forKey: Keys.themePreference)
             .flatMap(AppThemePreference.init(rawValue:)) ?? .light
     }
@@ -57,6 +70,10 @@ final class AppSettings: ObservableObject {
 
     var hasBaiduSearchAPIKey: Bool {
         !baiduSearchAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var hasSourceTraceServiceToken: Bool {
+        !sourceTraceServiceToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// 根据当前配置构造一个 DeepSeek 客户端
@@ -72,6 +89,30 @@ final class AppSettings: ObservableObject {
         SourceTracingService(
             searchService: makeBaiduWebSearchService(),
             deepSeekService: makeDeepSeekService()
+        )
+    }
+
+    /// 构造溯源网关：HTTPS 校验（Debug 允许 localhost HTTP），25s 资源超时。
+    func makeSourceTraceGateway() -> SourceTraceGateway? {
+        guard let url = URL(string: sourceTraceServiceBaseURL) else { return nil }
+        let scheme = url.scheme?.lowercased()
+        let host = url.host?.lowercased() ?? ""
+        let isLocalhost = (host == "localhost" || host == "127.0.0.1")
+        #if DEBUG
+        let allowed = scheme == "https" || (scheme == "http" && isLocalhost)
+        #else
+        let allowed = scheme == "https"
+        #endif
+        guard allowed, hasSourceTraceServiceToken else { return nil }
+
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 25
+        configuration.timeoutIntervalForResource = 25
+        configuration.httpMaximumConnectionsPerHost = 2
+        return SourceTraceGateway(
+            baseURL: url,
+            token: sourceTraceServiceToken,
+            session: URLSession(configuration: configuration)
         )
     }
 }

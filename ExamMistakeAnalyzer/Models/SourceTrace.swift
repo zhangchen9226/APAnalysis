@@ -91,7 +91,7 @@ struct SourceTraceResult: Codable, Equatable {
 // MARK: - 溯源 V2 合同
 
 /// V2 证据终态（与 V1 的 SourceTraceStatus 独立）。
-enum SourceTraceResolution: String, Codable, Equatable {
+enum SourceTraceResolution: String, Codable, CaseIterable, Equatable {
     case verifiedSource
     case probableSource
     case unresolved
