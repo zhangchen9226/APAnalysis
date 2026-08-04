@@ -531,6 +531,28 @@ final class DeepSeekService {
         return payload
     }
 
+    /// 结构化申论答题辅助反馈（不宣称官方分数）。
+    func generateShenlunFeedback(
+        answer: String,
+        candidatePoints: [ShenlunCandidatePoint]
+    ) async throws -> ShenlunFeedbackV2 {
+        let content = try await freeformChat(
+            system: PromptBuilder.shenlunFeedbackV2System(),
+            user: PromptBuilder.shenlunFeedbackV2User(
+                answer: answer,
+                candidatePoints: candidatePoints
+            ),
+            temperature: 0.2,
+            responseFormat: .init(type: "json_object")
+        )
+        guard let json = Self.extractJSONObject(from: Self.stripCodeFence(content)),
+              let data = json.data(using: .utf8),
+              let feedback = try? JSONDecoder().decode(ShenlunFeedbackV2.self, from: data) else {
+            throw DeepSeekError.decodingFailed("AI 未返回有效的申论反馈 JSON")
+        }
+        return feedback
+    }
+
     private static func stripCodeFence(_ text: String) -> String {
         var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.hasPrefix("```") {

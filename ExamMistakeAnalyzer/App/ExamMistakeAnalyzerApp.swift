@@ -13,7 +13,8 @@ struct ExamMistakeAnalyzerApp: App {
         let schema = Schema([
             QuestionRecord.self,
             ShenlunArticleAnalysisRecord.self,
-            ShenlunMaterialRecord.self
+            ShenlunMaterialRecord.self,
+            ShenlunPracticeRecord.self
         ])
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
             let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)

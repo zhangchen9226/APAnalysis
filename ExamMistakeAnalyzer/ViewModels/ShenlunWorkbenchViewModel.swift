@@ -1,0 +1,65 @@
+import Foundation
+
+/// 申论答题工作台状态机：提交自己的作答后才能请求 AI 辅助反馈。
+@MainActor
+final class ShenlunWorkbenchViewModel: ObservableObject {
+    typealias GenerateFeedback = (String, [ShenlunCandidatePoint]) async throws -> ShenlunFeedbackV2
+
+    @Published var taskRequirement = ""
+    @Published var answerDraft = ""
+    @Published var isSubmitted = false
+    @Published var annotations: [ShenlunMaterialAnnotation] = []
+    @Published var candidatePoints: [ShenlunCandidatePoint] = []
+    @Published var draftVersions: [ShenlunDraftVersion] = []
+    @Published var feedback: ShenlunFeedbackV2?
+    @Published var isGeneratingFeedback = false
+    @Published var errorMessage: String?
+
+    var canRequestFeedback: Bool {
+        isSubmitted
+            && !answerDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func markSubmitted() {
+        guard !isSubmitted else { return }
+        isSubmitted = true
+        appendVersion()
+    }
+
+    func addAnnotation(_ annotation: ShenlunMaterialAnnotation) {
+        annotations.append(annotation)
+    }
+
+    func addCandidatePoint(_ point: ShenlunCandidatePoint) {
+        candidatePoints.append(point)
+    }
+
+    func requestFeedback(using generate: GenerateFeedback) async {
+        guard canRequestFeedback else {
+            errorMessage = "请先提交自己的作答。"
+            return
+        }
+        isGeneratingFeedback = true
+        errorMessage = nil
+        defer { isGeneratingFeedback = false }
+        do {
+            feedback = try await generate(answerDraft, candidatePoints)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func saveDraftVersion() {
+        appendVersion()
+    }
+
+    private func appendVersion() {
+        let trimmed = answerDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        draftVersions.append(ShenlunDraftVersion(
+            id: UUID(),
+            createdAt: .now,
+            content: trimmed
+        ))
+    }
+}

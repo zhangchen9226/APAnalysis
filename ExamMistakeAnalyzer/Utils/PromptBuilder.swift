@@ -274,6 +274,48 @@ enum PromptBuilder {
         请按 system 指定的 JSON 结构输出分析。
         """
     }
+
+    // MARK: - 申论答题工作台
+
+    static func shenlunFeedbackV2System() -> String {
+        """
+        你是公务员考试申论写作教练。请对考生已经提交的作答给出辅助反馈。
+        只返回一个 JSON 对象，不要 markdown、不要额外解释：
+        {
+          "schemaVersion": 2,
+          "displayTitle": "AI 辅助分析",
+          "summary": "总体评价",
+          "strengths": ["优点1", "优点2"],
+          "weaknesses": ["不足1", "不足2"],
+          "suggestions": ["建议1", "建议2"],
+          "disclaimer": "AI 辅助分析，不代表官方阅卷分数"
+        }
+        要求：
+        - 不得给出任何官方分数或阅卷结论；
+        - 对照考生选用的素材要点，指出结构、要点覆盖与表述问题；
+        - strengths/weaknesses/suggestions 各 2-3 条。
+        """
+    }
+
+    static func shenlunFeedbackV2User(
+        answer: String,
+        candidatePoints: [ShenlunCandidatePoint]
+    ) -> String {
+        let pointsText = candidatePoints.isEmpty
+            ? "（未选择素材要点）"
+            : candidatePoints
+                .map { "- \($0.text)（依据：\($0.evidenceExcerpt)）" }
+                .joined(separator: "\n")
+        return """
+        【考生作答】
+        \(answer)
+
+        【考生选用的素材要点】
+        \(pointsText)
+
+        请按 system 指定的 JSON 结构输出辅助反馈。
+        """
+    }
 }
 
 private extension AnalysisValidationError {
