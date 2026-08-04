@@ -110,3 +110,22 @@ final class KeyValueStoreSpy {
 
     var snapshot: [String: Any] { storage }
 }
+
+// MARK: - 分析 V2 共享样本
+
+extension AnalysisRequestMetadata {
+    static var fixture: AnalysisRequestMetadata {
+        AnalysisRequestMetadata(
+            finishReason: "stop",
+            promptTokens: 10,
+            completionTokens: 20,
+            requestID: "fixture-req",
+            latencyMilliseconds: 5
+        )
+    }
+}
+
+extension AIAnalysisV2 {
+    /// 共享的有效 V2 样本（与 AnalysisServiceTests 的 serviceFixture 一致）。
+    static var fixture: AIAnalysisV2 { serviceFixture() }
+}

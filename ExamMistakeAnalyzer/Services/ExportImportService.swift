@@ -45,6 +45,11 @@ struct QuestionDTO: Codable {
     var sourceEvidence: String?
     var sourceCandidates: [SourceCandidate]?
     var sourceCheckedAt: Date?
+    // V2 可选字段：旧 JSON 通过 decodeIfPresent 兼容
+    var analysisSchemaVersion: Int?
+    var analysisV2: AIAnalysisV2?
+    var analysisStateRaw: String?
+    var analysisUpdatedAt: Date?
 
     init(_ r: QuestionRecord) {
         id = r.id
@@ -65,7 +70,8 @@ struct QuestionDTO: Codable {
         questionType = r.questionType
         difficulty = r.difficulty
         tags = r.tags
-        aiAnalysis = r.aiAnalysis
+        // V2 记录不导出原始 AI 响应正文；旧 V1 记录保留其原有文本
+        aiAnalysis = (r.analysisV2 == nil) ? r.aiAnalysis : ""
         errorType = r.errorType
         thinkingBug = r.thinkingBug
         knowledgePoint = r.knowledgePoint
@@ -91,6 +97,10 @@ struct QuestionDTO: Codable {
         sourceEvidence = source.evidence
         sourceCandidates = source.candidates
         sourceCheckedAt = source.checkedAt
+        analysisSchemaVersion = r.analysisV2 != nil ? r.analysisSchemaVersion : nil
+        analysisV2 = r.analysisV2
+        analysisStateRaw = r.analysisV2 != nil ? r.analysisStateRaw : nil
+        analysisUpdatedAt = r.analysisUpdatedAt
     }
 
     func toModel() -> QuestionRecord {
@@ -131,6 +141,12 @@ struct QuestionDTO: Codable {
             ))
             record.updatedAt = updatedAt
         }
+        if let v2 = analysisV2 {
+            record.analysisV2 = v2
+            record.analysisSchemaVersion = analysisSchemaVersion ?? 2
+            record.analysisStateRaw = analysisStateRaw ?? "complete"
+            record.analysisUpdatedAt = analysisUpdatedAt
+        }
         return record
     }
 }
@@ -160,13 +176,7 @@ final class ExportImportService {
 
     /// 导出全部错题为 JSON，返回临时文件 URL（供分享 sheet 使用）
     func exportToFile() throws -> URL {
-        let dtos = storage.fetchAll().map(QuestionDTO.init)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(dtos) else {
-            throw ExportImportError.encodeFailed
-        }
+        let data = try Self.export(storage.fetchAll())
         let filename = "错题导出_\(Self.timestamp()).json"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
         do {
@@ -175,6 +185,18 @@ final class ExportImportService {
             throw ExportImportError.writeFailed(error.localizedDescription)
         }
         return url
+    }
+
+    /// 编码一组记录为 JSON 数据（测试与导出共用）。
+    static func export(_ records: [QuestionRecord]) throws -> Data {
+        let dtos = records.map(QuestionDTO.init)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(dtos) else {
+            throw ExportImportError.encodeFailed
+        }
+        return data
     }
 
     /// 从 JSON 文件导入。重复 id 跳过，返回新增条数。

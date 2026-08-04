@@ -34,6 +34,48 @@ enum AnalysisValidationResult: Equatable {
     }
 }
 
+extension AnalysisValidationError {
+    /// 稳定的持久化错误码（不随文案变化）。
+    var persistenceCode: String {
+        switch self {
+        case .invalidSchemaVersion:
+            return "invalidSchemaVersion"
+        case .missingDiagnosis:
+            return "missingDiagnosis"
+        case .missingContrast:
+            return "missingContrast"
+        case .missingSolution:
+            return "missingSolution"
+        case .headlineTooLong:
+            return "headlineTooLong"
+        case .tooManyEvidence:
+            return "tooManyEvidence"
+        case .evidenceTooLong:
+            return "evidenceTooLong"
+        case .tooManyActions:
+            return "tooManyActions"
+        case .tooManySteps:
+            return "tooManySteps"
+        case .unknownOption:
+            return "unknownOption"
+        case .confidenceOutOfRange:
+            return "confidenceOutOfRange"
+        case .missingInputNotDeclared:
+            return "missingInputNotDeclared"
+        case .declaredMissingInputHasValue:
+            return "declaredMissingInputHasValue"
+        case .confidenceTooHighForMissingInput:
+            return "confidenceTooHighForMissingInput"
+        case .coreTooLong:
+            return "coreTooLong"
+        case .totalTooLong:
+            return "totalTooLong"
+        case .invalidJSON:
+            return "invalidJSON"
+        }
+    }
+}
+
 /// 分析结果校验：schema、枚举、选项、字数、条数与忠实性（缺失输入）规则。
 enum AnalysisValidator {
 

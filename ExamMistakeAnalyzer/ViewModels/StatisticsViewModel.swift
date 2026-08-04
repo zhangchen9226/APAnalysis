@@ -9,6 +9,14 @@ struct StatisticsData {
     var masteryRate: Double = 0          // 已掌握 / 总数
     var needsWorkCount: Int = 0
     var total: Int = 0
+    var errorAggregates: [ErrorAggregate] = []
+
+    struct ErrorAggregate: Equatable {
+        var category: ErrorCategory
+        var count: Int
+        var lastOccurrence: Date?
+        var recurrenceRate30Days: Double
+    }
 }
 
 /// 统计分析页的数据计算。纯函数式。
@@ -23,9 +31,10 @@ struct StatisticsViewModel {
             (type, records.filter { $0.typeEnum == type }.count)
         }.filter { $0.1 > 0 }
 
-        data.topErrorTypes = frequency(records.compactMap { nonEmpty($0.errorType) })
-        data.topThinkingBugs = frequency(records.compactMap { nonEmpty($0.thinkingBug) })
-        data.topTags = frequency(records.flatMap { $0.tags })
+        // 稳定聚合：V2 用稳定枚举，V1 归一化到稳定错因，绝不使用整段诊断文本做 key
+        data.topErrorTypes = frequency(records.map { stableErrorCategory(for: $0).rawValue })
+        data.topThinkingBugs = frequency(records.map { stableThinkingCode(for: $0).rawValue })
+        data.topTags = frequency(records.flatMap { stableTags(for: $0) })
 
         let mastered = records.filter { $0.masteryEnum == .mastered }.count
         data.masteryRate = records.isEmpty ? 0 : Double(mastered) / Double(records.count)
@@ -40,7 +49,58 @@ struct StatisticsViewModel {
         }
         data.trend30Days = trend
 
+        // 稳定错因聚合：重复次数、最后发生时间、30 天复发率
+        let dayStart = calendar.startOfDay(for: now)
+        let thirtyDaysAgo = calendar.date(byAdding: .day, value: -30, to: dayStart) ?? dayStart
+        var aggregateMap: [ErrorCategory: (count: Int, last: Date?)] = [:]
+        for record in records {
+            let category = stableErrorCategory(for: record)
+            var current = aggregateMap[category] ?? (count: 0, last: nil)
+            current.count += 1
+            if current.last == nil || record.createdAt > (current.last ?? .distantPast) {
+                current.last = record.createdAt
+            }
+            aggregateMap[category] = current
+        }
+        data.errorAggregates = aggregateMap
+            .map { category, stats in
+                let inLast30 = records.filter {
+                    stableErrorCategory(for: $0) == category && $0.createdAt >= thirtyDaysAgo
+                }.count
+                let rate = stats.count == 0 ? 0 : Double(inLast30) / Double(stats.count)
+                return StatisticsData.ErrorAggregate(
+                    category: category,
+                    count: stats.count,
+                    lastOccurrence: stats.last,
+                    recurrenceRate30Days: rate
+                )
+            }
+            .sorted { $0.count > $1.count }
+
         return data
+    }
+
+    private func stableErrorCategory(for record: QuestionRecord) -> ErrorCategory {
+        if let v2 = record.analysisV2 {
+            return v2.diagnosis.errorCode
+        }
+        return ErrorCategory.normalize(record.errorType)
+    }
+
+    private func stableThinkingCode(for record: QuestionRecord) -> ThinkingErrorCode {
+        if let v2 = record.analysisV2 {
+            return v2.diagnosis.thinkingCode
+        }
+        return ThinkingErrorCode(rawValue: record.thinkingBug) ?? .unknown
+    }
+
+    private func stableTags(for record: QuestionRecord) -> [String] {
+        if let v2 = record.analysisV2 {
+            return v2.knowledgeTags
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        }
+        return record.tags
     }
 
     private func nonEmpty(_ s: String) -> String? {
