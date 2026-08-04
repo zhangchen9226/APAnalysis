@@ -5,6 +5,11 @@ struct ProfileHubView: View {
     var body: some View {
         List {
             NavigationLink {
+                AbilityProfileView()
+            } label: {
+                Label("能力画像", systemImage: "chart.bar.doc.horizontal")
+            }
+            NavigationLink {
                 StatisticsView()
             } label: {
                 Label("统计分析", systemImage: "chart.bar.xaxis")

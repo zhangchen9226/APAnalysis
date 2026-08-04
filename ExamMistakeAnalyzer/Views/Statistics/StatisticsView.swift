@@ -16,6 +16,7 @@ struct StatisticsView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         masteryCard
+                        abilityProfileEntry
                         periodicReviewEntry
                         weaknessDrillEntry
                         typeCard
@@ -42,6 +43,27 @@ struct StatisticsView: View {
                         Label("阶段性复盘报告", systemImage: "sparkles")
                             .font(.headline).foregroundStyle(.purple)
                         Text("AI 综合分析你的错题趋势、薄弱环节和进步情况")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var abilityProfileEntry: some View {
+        NavigationLink {
+            AbilityProfileView()
+        } label: {
+            CardContainer {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("能力画像", systemImage: "chart.bar.doc.horizontal")
+                            .font(.headline).foregroundStyle(.indigo)
+                        Text("证据分离的指标：只显示有样本支撑的能力数据")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
