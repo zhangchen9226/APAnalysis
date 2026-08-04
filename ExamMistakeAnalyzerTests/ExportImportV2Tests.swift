@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import ExamMistakeAnalyzer
 
 final class ExportImportV2Tests: XCTestCase {
@@ -71,5 +72,112 @@ final class ExportImportV2Tests: XCTestCase {
         XCTAssertEqual(container.articles.count, 1)
         XCTAssertEqual(container.materials.first?.groupKey, "g1")
         XCTAssertEqual(container.materials.first?.toModel().itemText, "推进基层治理需要精准回应群众需求")
+    }
+
+    @MainActor
+    func testBackupV2RoundTripAllSections() throws {
+        let models: [any PersistentModel.Type] = [
+            QuestionRecord.self,
+            ShenlunArticleAnalysisRecord.self,
+            ShenlunMaterialRecord.self,
+            ShenlunPracticeRecord.self,
+            StudyEventRecord.self,
+            ExamPaperReview.self,
+        ]
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: models, configurations: config)
+        let context = ModelContext(container)
+        let storage = StorageService(context: context)
+        let exporter = ExportImportService(storage: storage)
+
+        context.insert(QuestionRecord(questionStem: "备份题"))
+        context.insert(ShenlunArticleAnalysisRecord(articleURL: "https://a.example/1"))
+        context.insert(ShenlunMaterialRecord(itemText: "素材", groupKey: "g1"))
+        context.insert(ShenlunPracticeRecord(taskRequirement: "题目要求"))
+        context.insert(StudyEventRecord(kind: .review, module: "言语理解"))
+        context.insert(ExamPaperReview(
+            paperName: "模拟卷",
+            moduleEntries: [.init(module: .ziliao, questionCount: 20, correctCount: 15, timeMinutes: 25)],
+            totalTimeMinutes: 25
+        ))
+        try context.save()
+
+        let data = try exporter.exportBackupV2()
+
+        let targetContainer = try ModelContainer(for: models, configurations: config)
+        let targetContext = ModelContext(targetContainer)
+        let targetStorage = StorageService(context: targetContext)
+        let importer = ExportImportService(storage: targetStorage)
+        _ = try importer.importBackupV2(data)
+
+        XCTAssertEqual(targetStorage.count(), 1)
+        XCTAssertEqual(try targetContext.fetchCount(FetchDescriptor<ShenlunArticleAnalysisRecord>()), 1)
+        XCTAssertEqual(try targetContext.fetchCount(FetchDescriptor<ShenlunMaterialRecord>()), 1)
+        XCTAssertEqual(try targetContext.fetchCount(FetchDescriptor<ShenlunPracticeRecord>()), 1)
+        XCTAssertEqual(try targetContext.fetchCount(FetchDescriptor<StudyEventRecord>()), 1)
+        XCTAssertEqual(try targetContext.fetchCount(FetchDescriptor<ExamPaperReview>()), 1)
+    }
+
+    @MainActor
+    func testBackupV2NeverContainsSecrets() throws {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: [QuestionRecord.self], configurations: config)
+        let context = ModelContext(container)
+        let storage = StorageService(context: context)
+        let exporter = ExportImportService(storage: storage)
+
+        let record = QuestionRecord(aiAnalysis: "RAW_RESPONSE_SENTINEL")
+        record.applyAnalysisV2(.fixture, metadata: .fixture)
+        context.insert(record)
+        try context.save()
+
+        let json = String(decoding: try exporter.exportBackupV2(), as: UTF8.self)
+        XCTAssertFalse(json.contains("RAW_RESPONSE_SENTINEL"))
+        XCTAssertFalse(json.contains("sk-"))
+        XCTAssertFalse(json.contains("完整文章正文"))
+        XCTAssertFalse(json.contains("面试音频"))
+    }
+
+    @MainActor
+    func testCorruptedSectionAbortsImportWithoutPartialInsert() throws {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: [QuestionRecord.self], configurations: config)
+        let context = ModelContext(container)
+        let storage = StorageService(context: context)
+        let exporter = ExportImportService(storage: storage)
+        context.insert(QuestionRecord(questionStem: "备份题"))
+        try context.save()
+
+        let data = try exporter.exportBackupV2()
+        var json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
+        json["studyEvents"] = "损坏的分区数据"
+        let corrupted = try JSONSerialization.data(withJSONObject: json)
+
+        let targetContext = ModelContext(
+            try ModelContainer(for: [QuestionRecord.self], configurations: config)
+        )
+        let importer = ExportImportService(storage: StorageService(context: targetContext))
+        XCTAssertThrowsError(try importer.importBackupV2(corrupted))
+        XCTAssertEqual(
+            try targetContext.fetchCount(FetchDescriptor<QuestionRecord>()),
+            0
+        )
+    }
+
+    @MainActor
+    func testLegacyTopLevelArrayImportStillWorks() throws {
+        let record = QuestionRecord(questionStem: "旧版导出题")
+        let data = try ExportImportService.export([record])
+
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: [QuestionRecord.self], configurations: config)
+        let context = ModelContext(container)
+        let importer = ExportImportService(storage: StorageService(context: context))
+
+        let added = try importer.importBackupV2(data)
+        XCTAssertEqual(added, 1)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<QuestionRecord>()), 1)
     }
 }

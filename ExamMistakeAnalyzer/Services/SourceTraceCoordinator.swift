@@ -4,6 +4,12 @@ import CryptoKit
 /// 来源溯源 V2 编排：持久化、技术失败隔离、影子运行与展示状态。
 @MainActor
 final class SourceTraceCoordinator {
+    enum Mode: Equatable {
+        case legacy
+        case shadow
+        case v2
+    }
+
     enum PresentationState: Equatable {
         case idle
         case tracing
@@ -20,6 +26,7 @@ final class SourceTraceCoordinator {
     private let featureFlags: FeatureFlags
     private let telemetry: ShadowComparisonHandler?
     private let capturedResult: Result<SourceTraceArtifactV2, SourceTraceGatewayError>?
+    let mode: Mode
 
     init(
         traceRunner: TraceRunner? = nil,
@@ -31,6 +38,9 @@ final class SourceTraceCoordinator {
         self.featureFlags = featureFlags
         self.telemetry = telemetry
         self.capturedResult = capturedResult
+        self.mode = featureFlags.sourceTraceV2
+            ? (featureFlags.sourceTraceShadowMode ? .shadow : .v2)
+            : .legacy
     }
 
     /// 测试夹具用：直接由结果推导展示状态。

@@ -48,6 +48,18 @@ protocol AnalysisV2Client {
     ) async throws -> DeepSeekAnalysisResponse
 }
 
+/// V1 分析服务（功能开关关闭时使用）。
+final class LegacyAnalysisService: QuestionAnalysisProviding {
+    func analyze(record: QuestionRecord, settings: AppSettings) async throws -> (AIAnalysisResult, String) {
+        try await settings.makeDeepSeekService().analyzeQuestion(record: record)
+    }
+}
+
+/// 分析服务的统一抽象（组合根按开关选择实现）。
+protocol QuestionAnalysisProviding {}
+
+extension AnalysisService: QuestionAnalysisProviding {}
+
 /// 一次修复编排：核心分析失败（截断/解码/校验失败）时只允许一次 repair，
 /// 取消不落库，传输错误向上传播以保护旧的有效结果。
 final class AnalysisService {

@@ -5,6 +5,7 @@ struct QuestionDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var composition: AppComposition
 
     @Query private var allRecords: [QuestionRecord]
     @Bindable var record: QuestionRecord
@@ -167,12 +168,14 @@ struct QuestionDetailView: View {
                         Text("正在核验来源…")
                     }
                 }
-                Button {
-                    Task { await vm.traceV2(record: record, settings: settings, storage: storage) }
-                } label: {
-                    Label("重新核验来源", systemImage: "arrow.clockwise")
+                if composition.flags.sourceTraceV2 {
+                    Button {
+                        Task { await vm.traceV2(record: record, settings: settings, storage: storage) }
+                    } label: {
+                        Label("重新核验来源", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
             }
         }
     }

@@ -4,6 +4,7 @@ import SwiftData
 /// 今日页：到期数、今日计划、快捷录题与入口切换。
 struct TodayView: View {
     @EnvironmentObject private var navigation: AppNavigationState
+    @EnvironmentObject private var composition: AppComposition
     @Environment(\.modelContext) private var modelContext
     @Query private var records: [QuestionRecord]
     @Query private var shenlunMaterials: [ShenlunMaterialRecord]
@@ -14,7 +15,7 @@ struct TodayView: View {
         ScrollView {
             VStack(spacing: 16) {
                 metricsCard
-                if let plan = planVM.plan {
+                if composition.flags.learningLoopV2, let plan = planVM.plan {
                     TodayPlanSection(plan: plan)
                 }
                 quickActions

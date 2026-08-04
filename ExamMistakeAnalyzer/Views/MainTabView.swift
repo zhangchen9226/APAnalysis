@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MainTabView: View {
     @EnvironmentObject private var navigation: AppNavigationState
+    @EnvironmentObject private var composition: AppComposition
 
     var body: some View {
         TabView(selection: $navigation.selectedSection) {
@@ -28,6 +29,7 @@ struct MainTabView: View {
         .sheet(item: $navigation.presentedSheet) { sheet in
             switch sheet {
             case .addQuestion:
+                // 两种模式共用同一保存路径；开关为将来的旧流程恢复预留可逆点
                 AddQuestionView()
             }
         }
@@ -38,5 +40,6 @@ struct MainTabView: View {
     MainTabView()
         .environmentObject(AppSettings())
         .environmentObject(AppNavigationState())
+        .environmentObject(AppComposition(flags: FeatureFlags()))
         .modelContainer(for: QuestionRecord.self, inMemory: true)
 }

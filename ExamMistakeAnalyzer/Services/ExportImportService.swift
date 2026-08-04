@@ -332,6 +332,109 @@ struct StudyEventDTO: Codable {
     }
 }
 
+struct ShenlunPracticeDTO: Codable {
+    var id: UUID
+    var taskRequirement: String
+    var annotations: [ShenlunMaterialAnnotation]
+    var candidatePoints: [ShenlunCandidatePoint]
+    var drafts: [ShenlunDraftVersion]
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(_ record: ShenlunPracticeRecord) {
+        id = record.id
+        taskRequirement = record.taskRequirement
+        annotations = record.annotations
+        candidatePoints = record.candidatePoints
+        drafts = record.drafts
+        createdAt = record.createdAt
+        updatedAt = record.updatedAt
+    }
+
+    func toModel() -> ShenlunPracticeRecord {
+        ShenlunPracticeRecord(
+            id: id,
+            taskRequirement: taskRequirement,
+            annotations: annotations,
+            candidatePoints: candidatePoints,
+            drafts: drafts,
+            createdAt: createdAt,
+            updatedAt: updatedAt
+        )
+    }
+}
+
+struct ExamPaperReviewDTO: Codable {
+    var id: UUID
+    var paperName: String
+    var examType: String
+    var dateTaken: Date
+    var totalScore: Int
+    var totalTimeMinutes: Int
+    var moduleEntries: [ExamPaperModuleEntry]
+    var knowledgeGapCount: Int
+    var methodUnfamiliarCount: Int
+    var carelessCount: Int
+    var timeShortageCount: Int
+    var notes: String
+    var nextAccuracyTarget: Double
+    var nextTimeTargetSecondsPerQuestion: Double
+    var linkedQuestionIDs: [UUID]
+    var createdAt: Date
+
+    init(_ record: ExamPaperReview) {
+        id = record.id
+        paperName = record.paperName
+        examType = record.examType
+        dateTaken = record.dateTaken
+        totalScore = record.totalScore
+        totalTimeMinutes = record.totalTimeMinutes
+        moduleEntries = record.moduleEntries
+        knowledgeGapCount = record.knowledgeGapCount
+        methodUnfamiliarCount = record.methodUnfamiliarCount
+        carelessCount = record.carelessCount
+        timeShortageCount = record.timeShortageCount
+        notes = record.notes
+        nextAccuracyTarget = record.nextAccuracyTarget
+        nextTimeTargetSecondsPerQuestion = record.nextTimeTargetSecondsPerQuestion
+        linkedQuestionIDs = record.linkedQuestionIDs
+        createdAt = record.createdAt
+    }
+
+    func toModel() -> ExamPaperReview {
+        ExamPaperReview(
+            id: id,
+            paperName: paperName,
+            examType: examType,
+            dateTaken: dateTaken,
+            totalScore: totalScore,
+            totalTimeMinutes: totalTimeMinutes,
+            moduleEntries: moduleEntries,
+            knowledgeGapCount: knowledgeGapCount,
+            methodUnfamiliarCount: methodUnfamiliarCount,
+            carelessCount: carelessCount,
+            timeShortageCount: timeShortageCount,
+            notes: notes,
+            nextAccuracyTarget: nextAccuracyTarget,
+            nextTimeTargetSecondsPerQuestion: nextTimeTargetSecondsPerQuestion,
+            linkedQuestionIDs: linkedQuestionIDs,
+            createdAt: createdAt
+        )
+    }
+}
+
+/// 版本化备份容器：只含用户数据与进度，不含密钥、原始 AI 响应、内置全文与音频。
+struct AppBackupDTO: Codable {
+    var version: Int = 2
+    var exportedAt: Date
+    var questions: [QuestionDTO]
+    var shenlunArticles: [ShenlunArticleDTO]?
+    var shenlunMaterials: [ShenlunMaterialDTO]?
+    var shenlunPractices: [ShenlunPracticeDTO]?
+    var studyEvents: [StudyEventDTO]?
+    var paperReviews: [ExamPaperReviewDTO]?
+}
+
 /// 负责把错题导出为 JSON 文件 / 从 JSON 文件导入。
 @MainActor
 final class ExportImportService {
@@ -397,6 +500,97 @@ final class ExportImportService {
             throw ExportImportError.encodeFailed
         }
         return data
+    }
+
+    // MARK: - 版本化备份 V2
+
+    func exportBackupV2() throws -> Data {
+        let shenlunArticles = (try? storage.context.fetch(FetchDescriptor<ShenlunArticleAnalysisRecord>())) ?? []
+        let shenlunMaterials = (try? storage.context.fetch(FetchDescriptor<ShenlunMaterialRecord>())) ?? []
+        let shenlunPractices = (try? storage.context.fetch(FetchDescriptor<ShenlunPracticeRecord>())) ?? []
+        let studyEvents = (try? storage.context.fetch(FetchDescriptor<StudyEventRecord>())) ?? []
+        let paperReviews = (try? storage.context.fetch(FetchDescriptor<ExamPaperReview>())) ?? []
+
+        let backup = AppBackupDTO(
+            exportedAt: .now,
+            questions: storage.fetchAll().map(QuestionDTO.init),
+            shenlunArticles: shenlunArticles.map(ShenlunArticleDTO.init),
+            shenlunMaterials: shenlunMaterials.map(ShenlunMaterialDTO.init),
+            shenlunPractices: shenlunPractices.map(ShenlunPracticeDTO.init),
+            studyEvents: studyEvents.map(StudyEventDTO.init),
+            paperReviews: paperReviews.map(ExamPaperReviewDTO.init)
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(backup) else {
+            throw ExportImportError.encodeFailed
+        }
+        return data
+    }
+
+    /// 导入：兼容旧版顶层 [QuestionDTO] 与新版 AppBackupDTO；
+    /// 解码先于插入，任何损坏分区都不会产生部分记录。
+    @discardableResult
+    func importBackupV2(_ data: Data) throws -> Int {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        if let legacy = try? decoder.decode([QuestionDTO].self, from: data) {
+            return try importQuestionDTOs(legacy)
+        }
+
+        guard let backup = try? decoder.decode(AppBackupDTO.self, from: data) else {
+            throw ExportImportError.decodeFailed("备份 JSON 格式不正确")
+        }
+        guard backup.version == 2 else {
+            throw ExportImportError.decodeFailed("不支持的备份版本 \(backup.version)")
+        }
+
+        let existingIDs = Set(storage.fetchAll().map(\.id))
+        var added = 0
+        for dto in backup.questions where !existingIDs.contains(dto.id) {
+            storage.context.insert(dto.toModel())
+            added += 1
+        }
+        for dto in backup.shenlunArticles ?? [] {
+            storage.context.insert(dto.toModel())
+        }
+        for dto in backup.shenlunMaterials ?? [] {
+            storage.context.insert(dto.toModel())
+        }
+        for dto in backup.shenlunPractices ?? [] {
+            storage.context.insert(dto.toModel())
+        }
+        for dto in backup.studyEvents ?? [] {
+            storage.context.insert(dto.toModel())
+        }
+        for dto in backup.paperReviews ?? [] {
+            storage.context.insert(dto.toModel())
+        }
+        do {
+            try storage.context.save()
+        } catch {
+            storage.context.rollback()
+            throw ExportImportError.decodeFailed(error.localizedDescription)
+        }
+        return added
+    }
+
+    private func importQuestionDTOs(_ dtos: [QuestionDTO]) throws -> Int {
+        let existingIDs = Set(storage.fetchAll().map(\.id))
+        var added = 0
+        for dto in dtos where !existingIDs.contains(dto.id) {
+            storage.context.insert(dto.toModel())
+            added += 1
+        }
+        do {
+            try storage.context.save()
+        } catch {
+            storage.context.rollback()
+            throw ExportImportError.decodeFailed(error.localizedDescription)
+        }
+        return added
     }
 
     /// 从 JSON 文件导入。重复 id 跳过，返回新增条数。
