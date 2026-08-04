@@ -225,6 +225,55 @@ enum PromptBuilder {
     static func practiceQuestionsV2User(weaknessSummary: String) -> String {
         "【薄弱环节】\n\(weaknessSummary)\n\n请按 system 指定的 JSON 结构出题。"
     }
+
+    // MARK: - 申论分析 V2
+
+    static func shenlunAnalysisV2System() -> String {
+        """
+        你是公务员考试申论写作教练。请把给定的一篇文章整理为可复用的申论素材。
+        只返回一个 JSON 对象，不要 markdown、不要额外解释：
+        {
+          "schemaVersion": 2,
+          "articleURL": "输入文章的完整 URL（必须与输入完全一致）",
+          "thesis": "文章核心论点（不超过 60 字）",
+          "themes": [{"id": "主题ID", "name": "主题名"}],
+          "items": [
+            {
+              "title": "素材标题",
+              "text": "素材正文（不超过 100 字）",
+              "category": "viewpoint|countermeasure|standardSentence|example|framework|other",
+              "themeIDs": ["主题ID"],
+              "role": "background|problem|cause|impact|countermeasure|example|thesis|transition|summary|other",
+              "position": "title|opening|argument|countermeasure|conclusion|general",
+              "usageInstruction": "写作位置/用法",
+              "sourceExcerpt": "必须逐字摘录原文中的连续句子，不能改写",
+              "paragraphIndex": 原文段落索引（从 0 开始）,
+              "semanticKey": "归一化语义键（主题:角色:要点）",
+              "priority": 1
+            }
+          ]
+        }
+        要求：
+        - sourceExcerpt 必须是输入正文的精确连续摘录；不存在则不要编造该条；
+        - countermeasure 不超过 3 条、standardSentence 不超过 3 条、example 不超过 2 条、framework 不超过 1 条；
+        - 总条数 3-9 条；文本长度遵守上限。
+        """
+    }
+
+    static func shenlunAnalysisV2User(article: OpinionArticle, context: ShenlunArticleContext) -> String {
+        let body = context.sections
+            .map { "[\($0.originalIndex)] \($0.text)" }
+            .joined(separator: "\n")
+        return """
+        【文章标题】\(context.title)
+        【发布日期】\(context.date)
+        【文章 URL】\(context.articleURL)
+        【正文（保留段落索引）】
+        \(body)
+
+        请按 system 指定的 JSON 结构输出分析。
+        """
+    }
 }
 
 private extension AnalysisValidationError {

@@ -512,6 +512,25 @@ final class DeepSeekService {
         return Array(valid.prefix(5))
     }
 
+    /// 单篇申论分析：一次请求只分析一篇文章（V2）。
+    func generateShenlunAnalysis(
+        article: OpinionArticle,
+        context: ShenlunArticleContext
+    ) async throws -> ShenlunArticleAnalysisPayload {
+        let content = try await freeformChat(
+            system: PromptBuilder.shenlunAnalysisV2System(),
+            user: PromptBuilder.shenlunAnalysisV2User(article: article, context: context),
+            temperature: 0.2,
+            responseFormat: .init(type: "json_object")
+        )
+        guard let json = Self.extractJSONObject(from: Self.stripCodeFence(content)),
+              let data = json.data(using: .utf8),
+              let payload = try? JSONDecoder().decode(ShenlunArticleAnalysisPayload.self, from: data) else {
+            throw DeepSeekError.decodingFailed("AI 未返回有效的申论分析 JSON")
+        }
+        return payload
+    }
+
     private static func stripCodeFence(_ text: String) -> String {
         var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.hasPrefix("```") {
