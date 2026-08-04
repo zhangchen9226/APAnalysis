@@ -184,6 +184,11 @@ extension QuestionRecord {
         set { masteryStatus = newValue.rawValue }
     }
 
+    var analysisJobState: AnalysisJobState {
+        get { AnalysisJobState(rawValue: analysisJobStateRaw) ?? .none }
+        set { analysisJobStateRaw = newValue.rawValue }
+    }
+
     /// 题干摘要（用于列表展示）
     var stemSummary: String {
         let text = questionStem.isEmpty ? ocrRawText : questionStem

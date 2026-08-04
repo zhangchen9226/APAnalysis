@@ -22,6 +22,19 @@ final class StorageService {
         save()
     }
 
+    /// 原子插入：保存失败时回滚，不留下部分记录。
+    func insertAtomically(_ records: [QuestionRecord]) throws {
+        for record in records {
+            context.insert(record)
+        }
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     func delete(_ record: QuestionRecord) {
         context.delete(record)
         save()
@@ -47,6 +60,14 @@ final class StorageService {
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )
         return (try? context.fetch(descriptor)) ?? []
+    }
+
+    /// 按 ID 重新加载记录（后台任务必须用 ID 重载，避免持有过期上下文对象）。
+    func record(id: UUID) -> QuestionRecord? {
+        let descriptor = FetchDescriptor<QuestionRecord>(
+            predicate: #Predicate { $0.id == id }
+        )
+        return (try? context.fetch(descriptor))?.first
     }
 
     func count() -> Int {

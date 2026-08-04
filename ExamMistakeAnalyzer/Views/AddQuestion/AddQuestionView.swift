@@ -173,14 +173,21 @@ struct AddQuestionView: View {
                 ForEach(Array(vm.drafts.enumerated()), id: \.element.id) { index, draft in
                     Button { selection = draft.id } label: {
                         VStack(spacing: 4) {
-                            Image(platform: draft.image)
-                                .resizable().scaledToFill()
-                                .frame(width: 64, height: 48).clipped()
-                                .clipShape(RoundedRectangle(cornerRadius: 7))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 7)
-                                        .stroke(selection == draft.id ? Color.accentColor : .clear, lineWidth: 2)
-                                }
+                            if let image = draft.image {
+                                Image(platform: image)
+                                    .resizable().scaledToFill()
+                                    .frame(width: 64, height: 48).clipped()
+                                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 7)
+                                            .stroke(selection == draft.id ? Color.accentColor : .clear, lineWidth: 2)
+                                    }
+                            } else {
+                                Image(systemName: "doc.text")
+                                    .frame(width: 64, height: 48)
+                                    .background(Color.platformTertiaryFill)
+                                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                            }
                             HStack(spacing: 3) {
                                 Image(systemName: stateIcon(draft.recognitionState))
                                 Text("\(index + 1)")
@@ -366,10 +373,18 @@ private struct QuestionDraftEditor: View {
     var body: some View {
         Form {
             Section("题目图片") {
-                Image(platform: draft.image)
-                    .resizable().scaledToFit()
-                    .frame(maxHeight: 240).frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                if let image = draft.image {
+                    Image(platform: image)
+                        .resizable().scaledToFit()
+                        .frame(maxHeight: 240).frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                } else {
+                    Label("手动录入（无图片）", systemImage: "doc.text")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 40)
+                }
                 recognitionStatus
             }
             Section("OCR 原文（可编辑）") {
