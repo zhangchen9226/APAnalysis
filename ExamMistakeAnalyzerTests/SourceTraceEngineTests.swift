@@ -113,7 +113,7 @@ final class SourceTraceEngineTests: XCTestCase {
         )
     }
 
-    func testConfirmedResultRequiresHighConfidenceClosedSourceChain() {
+    func testSnippetOnlyNeverConfirms() {
         let candidate = SourceCandidate(
             title: "原文",
             url: "https://a.example/original",
@@ -136,10 +136,8 @@ final class SourceTraceEngineTests: XCTestCase {
             candidates: [candidate]
         )
 
-        XCTAssertEqual(result.status, .confirmed)
-        XCTAssertEqual(result.sourceURL, candidate.url)
-        XCTAssertEqual(result.sourceTitle, candidate.title)
-        XCTAssertEqual(result.candidates, [candidate])
+        XCTAssertEqual(result.status, .unconfirmed)
+        XCTAssertTrue(result.evidence.contains("较可能来源"))
         XCTAssertTrue(result.evidence.contains("其他候选发布时间更晚"))
     }
 }

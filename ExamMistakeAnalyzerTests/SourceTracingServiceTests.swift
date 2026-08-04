@@ -64,8 +64,9 @@ final class SourceTracingServiceTests: XCTestCase {
         XCTAssertEqual(Set(queries).count, queries.count)
         XCTAssertLessThanOrEqual(assessedCandidates.count, 5)
         XCTAssertEqual(Set(assessedCandidates.map(\.url)).count, assessedCandidates.count)
-        XCTAssertEqual(result.status, .confirmed)
-        XCTAssertEqual(result.sourceURL, "https://example.com/0")
+        // V1 仅有搜索摘要，不允许“摘要即确认”
+        XCTAssertEqual(result.status, .unconfirmed)
+        XCTAssertEqual(result.sourceURL, "")
     }
 
     func testNoCandidatesReturnsUnconfirmedWithoutAssessment() async throws {
