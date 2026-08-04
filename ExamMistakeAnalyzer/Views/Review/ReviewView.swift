@@ -9,6 +9,7 @@ struct ReviewView: View {
     @State private var started = false
     private let answerOptions = ["A", "B", "C", "D", "E"]
     private var storage: StorageService { StorageService(context: modelContext) }
+    private var eventStore: StudyEventStore { StudyEventStore(context: modelContext) }
 
     var body: some View {
         Group {
@@ -159,10 +160,10 @@ struct ReviewView: View {
         }
     }
 
-    private func outcomeButton(_ title: String, _ outcome: DateReviewScheduler.ReviewOutcome,
+    private func outcomeButton(_ title: String, _ outcome: AdaptiveReviewOutcome,
                                _ color: Color, _ record: QuestionRecord) -> some View {
         Button {
-            vm.record(outcome: outcome, storage: storage)
+            vm.record(outcome: outcome, storage: storage, eventStore: eventStore)
         } label: {
             Text(title).font(.caption.weight(.medium))
                 .frame(maxWidth: .infinity).padding(.vertical, 12)

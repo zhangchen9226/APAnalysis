@@ -288,6 +288,50 @@ struct ShenlunMaterialDTO: Codable {
     }
 }
 
+struct StudyEventDTO: Codable {
+    var id: UUID
+    var kindRaw: String
+    var occurredAt: Date
+    var module: String
+    var sourceID: String
+    var planTaskKey: String?
+    var attemptedCount: Int
+    var correctCount: Int
+    var durationSeconds: Int
+    var outcomeRaw: String
+    var metadata: [String: String]
+
+    init(_ record: StudyEventRecord) {
+        id = record.id
+        kindRaw = record.kindRaw
+        occurredAt = record.occurredAt
+        module = record.module
+        sourceID = record.sourceID
+        planTaskKey = record.planTaskKey
+        attemptedCount = record.attemptedCount
+        correctCount = record.correctCount
+        durationSeconds = record.durationSeconds
+        outcomeRaw = record.outcomeRaw
+        metadata = record.metadata
+    }
+
+    func toModel() -> StudyEventRecord {
+        StudyEventRecord(
+            id: id,
+            kind: StudyEventKind(rawValue: kindRaw) ?? .review,
+            occurredAt: occurredAt,
+            module: module,
+            sourceID: sourceID,
+            planTaskKey: planTaskKey,
+            attemptedCount: attemptedCount,
+            correctCount: correctCount,
+            durationSeconds: durationSeconds,
+            outcome: outcomeRaw,
+            metadata: metadata
+        )
+    }
+}
+
 /// 负责把错题导出为 JSON 文件 / 从 JSON 文件导入。
 @MainActor
 final class ExportImportService {
@@ -339,6 +383,17 @@ final class ExportImportService {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(container) else {
+            throw ExportImportError.encodeFailed
+        }
+        return data
+    }
+
+    /// 学习事件备份。
+    static func exportStudyEvents(_ events: [StudyEventRecord]) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(events.map(StudyEventDTO.init)) else {
             throw ExportImportError.encodeFailed
         }
         return data

@@ -84,6 +84,8 @@ final class QuestionRecord {
     var lastReviewedAt: Date?
     var nextReviewAt: Date?
     var masteryStatus: String = MasteryStatus.notReviewed.rawValue
+    var reviewStage: Int = 0
+    var reviewLapseCount: Int = 0
 
     init(
         id: UUID = UUID(),
