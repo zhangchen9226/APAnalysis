@@ -129,3 +129,32 @@ extension AIAnalysisV2 {
     /// 共享的有效 V2 样本（与 AnalysisServiceTests 的 serviceFixture 一致）。
     static var fixture: AIAnalysisV2 { serviceFixture() }
 }
+
+// MARK: - 设置与 Keychain 测试辅助
+
+extension UserDefaults {
+    /// 每次调用返回全新的空 UserDefaults，避免测试间串数据。
+    static var empty: UserDefaults {
+        let name = "fixture-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+}
+
+final class KeychainStub: KeychainStoring {
+    private var storage: [String: String] = [:]
+
+    func save(_ value: String, for key: String) -> Bool {
+        storage[key] = value
+        return true
+    }
+
+    func load(_ key: String) -> String? {
+        storage[key]
+    }
+
+    func delete(_ key: String) -> Bool {
+        storage.removeValue(forKey: key) != nil
+    }
+}

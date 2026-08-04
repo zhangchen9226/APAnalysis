@@ -11,32 +11,44 @@ final class AppSettings: ObservableObject {
         static let visionModel = "deepseek_vision_model"
         static let baseURL = "deepseek_base_url"
         static let baiduSearchAPIKey = "baidu_search_api_key"
+        static let themePreference = "app_theme_preference"
     }
 
+    private let defaults: UserDefaults
+    private let keychain: KeychainStoring
+
     @Published var apiKey: String {
-        didSet { KeychainHelper.save(apiKey, for: Keys.apiKey) }
+        didSet { keychain.save(apiKey, for: Keys.apiKey) }
     }
     @Published var modelName: String {
-        didSet { UserDefaults.standard.set(modelName, forKey: Keys.model) }
+        didSet { defaults.set(modelName, forKey: Keys.model) }
     }
     /// 用于图片 OCR 的多模态模型
     @Published var visionModel: String {
-        didSet { UserDefaults.standard.set(visionModel, forKey: Keys.visionModel) }
+        didSet { defaults.set(visionModel, forKey: Keys.visionModel) }
     }
     @Published var baseURL: String {
-        didSet { UserDefaults.standard.set(baseURL, forKey: Keys.baseURL) }
+        didSet { defaults.set(baseURL, forKey: Keys.baseURL) }
     }
     @Published var baiduSearchAPIKey: String {
-        didSet { KeychainHelper.save(baiduSearchAPIKey, for: Keys.baiduSearchAPIKey) }
+        didSet { keychain.save(baiduSearchAPIKey, for: Keys.baiduSearchAPIKey) }
+    }
+    /// 外观偏好：新装默认明亮。
+    @Published var themePreference: AppThemePreference {
+        didSet { defaults.set(themePreference.rawValue, forKey: Keys.themePreference) }
     }
 
-    init() {
-        self.apiKey = KeychainHelper.load(Keys.apiKey) ?? ""
-        self.modelName = UserDefaults.standard.string(forKey: Keys.model) ?? "deepseek-chat"
-        self.visionModel = UserDefaults.standard.string(forKey: Keys.visionModel) ?? "deepseek-v4-flash"
-        self.baseURL = UserDefaults.standard.string(forKey: Keys.baseURL)
+    init(defaults: UserDefaults = .standard, keychain: KeychainStoring = KeychainStore()) {
+        self.defaults = defaults
+        self.keychain = keychain
+        self.apiKey = keychain.load(Keys.apiKey) ?? ""
+        self.modelName = defaults.string(forKey: Keys.model) ?? "deepseek-chat"
+        self.visionModel = defaults.string(forKey: Keys.visionModel) ?? "deepseek-v4-flash"
+        self.baseURL = defaults.string(forKey: Keys.baseURL)
             ?? "https://api.deepseek.com/v1/chat/completions"
-        self.baiduSearchAPIKey = KeychainHelper.load(Keys.baiduSearchAPIKey) ?? ""
+        self.baiduSearchAPIKey = keychain.load(Keys.baiduSearchAPIKey) ?? ""
+        self.themePreference = defaults.string(forKey: Keys.themePreference)
+            .flatMap(AppThemePreference.init(rawValue:)) ?? .light
     }
 
     var hasAPIKey: Bool {

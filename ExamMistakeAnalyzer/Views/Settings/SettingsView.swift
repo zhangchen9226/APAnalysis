@@ -20,6 +20,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             syncSection
+            themeSection
             apiSection
             sourceTraceSection
             dataSection
@@ -65,6 +66,24 @@ struct SettingsView: View {
             )) {
                 Button("好的") { vm.errorMessage = nil }
             } message: { Text(vm.errorMessage ?? "") }
+    }
+
+    private var themeSection: some View {
+        Section {
+            Picker("外观", selection: $settings.themePreference) {
+                ForEach(AppThemePreference.allCases) { preference in
+                    Text(preference.title).tag(preference)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("appearance.picker")
+
+            ThemePreviewCard(preference: settings.themePreference)
+        } header: {
+            Text("外观")
+        } footer: {
+            Text("新装默认明亮；柔和暗色不使用纯黑背景与纯白长文正文。")
+        }
     }
 
     private var sourceTraceSection: some View {

@@ -64,11 +64,22 @@ struct ExamMistakeAnalyzerApp: App {
 
 /// 按平台分发根视图：iOS 用 TabView，macOS 用 NavigationSplitView。
 private struct RootView: View {
+    @EnvironmentObject private var settings: AppSettings
+    @Environment(\.colorScheme) private var systemScheme
+
+    private var tokens: AppThemeTokens {
+        AppThemeTokens.tokens(for: settings.themePreference, systemDark: systemScheme == .dark)
+    }
+
     var body: some View {
-        #if os(macOS)
-        DesktopMainView()
-        #else
-        MainTabView()
-        #endif
+        Group {
+            #if os(macOS)
+            DesktopMainView()
+            #else
+            MainTabView()
+            #endif
+        }
+        .environment(\.appTheme, tokens)
+        .preferredColorScheme(settings.themePreference.colorScheme)
     }
 }

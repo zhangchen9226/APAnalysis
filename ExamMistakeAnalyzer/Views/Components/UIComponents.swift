@@ -27,12 +27,13 @@ extension QuestionType {
 // MARK: - 卡片容器
 struct CardContainer<Content: View>: View {
     let content: Content
+    @Environment(\.appTheme) private var theme
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.platformSecondaryGroupedBackground)
+            .background(theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
