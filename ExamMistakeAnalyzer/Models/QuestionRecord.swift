@@ -63,6 +63,12 @@ final class QuestionRecord {
     private var sourceCandidatesJSON: String = "[]"
     var sourceCheckedAt: Date?
 
+    // 来源溯源 V2（证据产物以版本化 JSON 保存；只含元数据、短摘录与哈希）
+    var sourceTraceSchemaVersion: Int = 1
+    private var sourceTraceArtifactJSON: String = ""
+    var sourceTracePipelineVersion: String = ""
+    var sourceTraceUpdatedAt: Date?
+
     // 分析 V2（CloudKit 安全：非可选属性全部有默认值；复杂结构以版本化 JSON 字符串保存）
     var analysisSchemaVersion: Int = 1
     private var analysisV2JSON: String = ""
@@ -269,6 +275,65 @@ extension QuestionRecord {
                 analysisV2JSON = ""
             }
         }
+    }
+
+    /// V2 溯源产物（只读写 JSON 字符串，避免 CloudKit transformable）。
+    var sourceTraceV2Artifact: SourceTraceArtifactV2? {
+        get {
+            guard !sourceTraceArtifactJSON.isEmpty,
+                  let data = sourceTraceArtifactJSON.data(using: .utf8),
+                  let decoded = try? JSONDecoder().decode(SourceTraceArtifactV2.self, from: data) else {
+                return nil
+            }
+            return decoded
+        }
+        set {
+            if let newValue,
+               let data = try? JSONEncoder().encode(newValue),
+               let json = String(data: data, encoding: .utf8) {
+                sourceTraceArtifactJSON = json
+            } else {
+                sourceTraceArtifactJSON = ""
+            }
+        }
+    }
+
+    /// 原子写入 V2 溯源产物；verified 写回 legacy confirmed，其余一律 unconfirmed。
+    func applySourceTraceV2(_ artifact: SourceTraceArtifactV2) throws {
+        try artifact.validatedForPersistence()
+        sourceTraceV2Artifact = artifact
+        sourceTraceSchemaVersion = 2
+        sourceTracePipelineVersion = "v2.0.0"
+        sourceTraceUpdatedAt = .now
+
+        let selected = artifact.decision.selectedCandidateID
+            .flatMap { id in artifact.candidates.first { $0.id == id } }
+        if artifact.decision.resolution == .verifiedSource {
+            sourceTraceStatus = SourceTraceStatus.confirmed.rawValue
+            sourceTraceResult = SourceTraceResult(
+                status: .confirmed,
+                sourceTitle: selected?.title ?? "",
+                sourceURL: selected?.finalURL ?? selected?.url ?? "",
+                sourceSiteName: selected?.siteName ?? "",
+                sourcePublishedAtText: selected?.publishedDateText ?? "",
+                confidence: artifact.decision.confidence,
+                evidence: "V2 已核验最可信来源页（证据见详情）。",
+                checkedAt: .now
+            )
+        } else {
+            sourceTraceStatus = SourceTraceStatus.unconfirmed.rawValue
+            sourceTraceResult = SourceTraceResult(
+                status: .unconfirmed,
+                sourceTitle: selected?.title ?? "",
+                sourceURL: selected?.finalURL ?? selected?.url ?? "",
+                sourceSiteName: selected?.siteName ?? "",
+                sourcePublishedAtText: selected?.publishedDateText ?? "",
+                confidence: artifact.decision.confidence,
+                evidence: "V2 证据未闭合或未核验，保留为未确认。",
+                checkedAt: .now
+            )
+        }
+        updatedAt = .now
     }
 
     /// 原子写入 V2：JSON、稳定错因、核心摘要与时间戳一次写齐，并生成 V1 稳定投影。

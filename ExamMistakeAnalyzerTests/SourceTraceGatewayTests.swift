@@ -102,7 +102,7 @@ final class SourceTraceGatewayTests: XCTestCase {
             (401, .unauthorized),
             (422, .unprocessable),
             (429, .rateLimited),
-            (503, .serviceUnavailable),
+            (503, .providerUnavailable),
             (504, .timeout),
             (418, .httpStatus(418)),
         ]

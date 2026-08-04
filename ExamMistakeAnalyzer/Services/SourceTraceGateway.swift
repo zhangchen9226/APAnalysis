@@ -9,6 +9,7 @@ enum SourceTraceGatewayError: LocalizedError, Equatable {
     case unprocessable
     case rateLimited
     case serviceUnavailable
+    case providerUnavailable
     case timeout
     case decodingFailed
     case oversizedResponse
@@ -32,6 +33,8 @@ enum SourceTraceGatewayError: LocalizedError, Equatable {
             return "溯源请求过于频繁，请稍后重试。"
         case .serviceUnavailable:
             return "溯源服务暂时不可用。"
+        case .providerUnavailable:
+            return "搜索或抓取服务暂不可用。"
         case .timeout:
             return "溯源请求超时，请稍后重试。"
         case .decodingFailed:
@@ -120,7 +123,7 @@ final class SourceTraceGateway {
         case 429:
             throw SourceTraceGatewayError.rateLimited
         case 503:
-            throw SourceTraceGatewayError.serviceUnavailable
+            throw SourceTraceGatewayError.providerUnavailable
         case 504:
             throw SourceTraceGatewayError.timeout
         default:

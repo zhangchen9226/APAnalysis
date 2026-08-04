@@ -31,6 +31,9 @@ struct QuestionDetailView: View {
                 questionCard
                 answerCard
                 if shouldShowSourceTrace { sourceTraceCard }
+                if let artifact = record.sourceTraceV2Artifact {
+                    sourceTraceV2Card(artifact)
+                }
                 if record.hasAIAnalysis { aiCard } else { aiPlaceholder }
                 if !similarRecords.isEmpty { similarCard }
                 reviewCard
@@ -129,12 +132,110 @@ struct QuestionDetailView: View {
         }
     }
 
+    private func sourceTraceV2Card(_ artifact: SourceTraceArtifactV2) -> some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("文章来源溯源 V2", systemImage: "doc.text.magnifyingglass")
+                    .font(.headline)
+                    .foregroundStyle(.blue)
+
+                resolutionLabel(artifact.decision.resolution)
+
+                if let id = artifact.decision.selectedCandidateID,
+                   let candidate = artifact.candidates.first(where: { $0.id == id }) {
+                    candidateSummary(candidate)
+                }
+
+                if artifact.candidates.count > 1 {
+                    DisclosureGroup("其他候选与排除原因（\(artifact.candidates.count)）") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(artifact.candidates) { candidate in
+                                Text(candidate.title)
+                                    .font(.callout.weight(.medium))
+                                Text(candidate.url)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.top, 6)
+                    }
+                }
+
+                if vm.sourceTraceV2State == .tracing {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("正在核验来源…")
+                    }
+                }
+                Button {
+                    Task { await vm.traceV2(record: record, settings: settings, storage: storage) }
+                } label: {
+                    Label("重新核验来源", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func resolutionLabel(_ resolution: SourceTraceResolution) -> some View {
+        switch resolution {
+        case .verifiedSource:
+            Label("已核验最可信来源页", systemImage: "checkmark.seal.fill")
+                .foregroundStyle(.green)
+        case .probableSource:
+            Label("较可能来源（仍缺闭链证据）", systemImage: "questionmark.circle")
+                .foregroundStyle(.orange)
+        case .unresolved:
+            Label("候选存在但证据未闭合", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+        case .notFound:
+            Label("未检索到非题库候选", systemImage: "magnifyingglass")
+                .foregroundStyle(.secondary)
+        case .accessRestricted:
+            Label("找到候选但正文受访问策略限制", systemImage: "lock")
+                .foregroundStyle(.orange)
+        }
+    }
+
+    private func candidateSummary(_ candidate: CandidatePageEvidence) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            let displayURL = candidate.finalURL ?? candidate.url
+            if let url = URL(string: displayURL), isHTTP(url) {
+                Link(candidate.title, destination: url)
+                    .font(.callout.weight(.semibold))
+            } else {
+                Text(candidate.title)
+                    .font(.callout.weight(.semibold))
+            }
+            Text([candidate.siteName, candidate.publishedDateText ?? ""]
+                .filter { !$0.isEmpty }
+                .joined(separator: " · "))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("正文覆盖率 \(Int(candidate.bodyCoverage * 100))%")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if let excerpt = candidate.evidence.first?.excerpt, !excerpt.isEmpty {
+                Text(excerpt)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+    }
+
+    private func isHTTP(_ url: URL) -> Bool {
+        let scheme = url.scheme?.lowercased()
+        return scheme == "http" || scheme == "https"
+    }
+
     @ViewBuilder
     private func sourceTraceSummary(_ result: SourceTraceResult) -> some View {
         switch result.status {
         case .confirmed:
-            Label("已确认原始发表页 · 置信度 \(Int(result.confidence * 100))%", systemImage: "checkmark.seal.fill")
-                .foregroundStyle(.green)
+            Label("旧版摘要判定，建议重新核验", systemImage: "exclamationmark.shield")
+                .foregroundStyle(.orange)
             if let url = URL(string: result.sourceURL) {
                 Link(destination: url) {
                     VStack(alignment: .leading, spacing: 3) {

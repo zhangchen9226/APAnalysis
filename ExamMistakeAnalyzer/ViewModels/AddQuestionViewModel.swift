@@ -215,7 +215,8 @@ final class AddQuestionViewModel: ObservableObject {
             draft.optionE = result.optionE ?? ""
             draft.questionSubtype = result.questionSubtype
             draft.recognitionState = .recognized
-            await traceIfNeeded(draft: draft, settings: settings)
+            // 溯源独立入队，不阻塞下一张草稿；保存也绝不等待溯源
+            Task { await self.traceIfNeeded(draft: draft, settings: settings) }
         } catch {
             draft.recognitionState = .failed(error.localizedDescription)
         }

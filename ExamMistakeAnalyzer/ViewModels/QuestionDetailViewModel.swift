@@ -33,6 +33,7 @@ final class QuestionDetailViewModel: ObservableObject {
     @Published var analysisState: AnalysisGenerationState = .idle
     @Published private(set) var currentAnalysis: AIAnalysisV2?
     @Published private(set) var expandedSections: Set<String> = []
+    @Published var sourceTraceV2State: SourceTraceCoordinator.PresentationState = .idle
 
     typealias HasSearchConfiguration = (AppSettings) -> Bool
     typealias TraceSource = (String, [String], QuestionSubtype?, AppSettings) async throws -> SourceTraceResult
@@ -41,9 +42,12 @@ final class QuestionDetailViewModel: ObservableObject {
     private let traceSource: TraceSource
     private var injectedAnalysisService: AnalysisService?
     private var lazyAnalysisService: AnalysisService?
+    private var injectedSourceTraceCoordinator: SourceTraceCoordinator?
+    private var lazySourceTraceCoordinator: SourceTraceCoordinator?
 
     init(
         analysisService: AnalysisService? = nil,
+        sourceTraceCoordinator: SourceTraceCoordinator? = nil,
         initialAnalysis: AIAnalysisV2? = nil,
         initialAnalysisState: AnalysisGenerationState = .idle,
         hasSearchConfiguration: @escaping HasSearchConfiguration = { $0.hasBaiduSearchAPIKey },
@@ -56,6 +60,7 @@ final class QuestionDetailViewModel: ObservableObject {
         }
     ) {
         self.injectedAnalysisService = analysisService
+        self.injectedSourceTraceCoordinator = sourceTraceCoordinator
         self.hasSearchConfiguration = hasSearchConfiguration
         self.traceSource = traceSource
         self.currentAnalysis = initialAnalysis
@@ -230,6 +235,20 @@ final class QuestionDetailViewModel: ObservableObject {
         }
     }
 
+    /// V2 溯源：非阻塞展示状态；技术失败保留旧结果。
+    func traceV2(record: QuestionRecord, settings: AppSettings?, storage: StorageService) async {
+        guard let coordinator = sourceTraceCoordinator(for: settings) else {
+            sourceTraceV2State = .missingConfiguration
+            errorMessage = "尚未配置来源溯源服务（地址 + 令牌）。"
+            return
+        }
+        sourceTraceV2State = .tracing
+        errorMessage = nil
+        let state = await coordinator.trace(record: record)
+        sourceTraceV2State = state
+        storage.save()
+    }
+
     func shouldOfferSourceTrace(for record: QuestionRecord) -> Bool {
         if record.typeEnum == .yuyan { return true }
         if ![SourceTraceStatus.pending, .notApplicable].contains(record.sourceTraceResult.status) {
@@ -279,6 +298,14 @@ final class QuestionDetailViewModel: ObservableObject {
         let service = AnalysisService(client: settings.makeDeepSeekService())
         lazyAnalysisService = service
         return service
+    }
+
+    private func sourceTraceCoordinator(for settings: AppSettings?) -> SourceTraceCoordinator? {
+        if let injected = injectedSourceTraceCoordinator { return injected }
+        guard let settings, let gateway = settings.makeSourceTraceGateway() else { return nil }
+        let coordinator = SourceTraceCoordinator(traceRunner: { try await gateway.trace($0) })
+        lazySourceTraceCoordinator = coordinator
+        return coordinator
     }
 
     static func makeInput(from record: QuestionRecord) -> AnalysisInput {

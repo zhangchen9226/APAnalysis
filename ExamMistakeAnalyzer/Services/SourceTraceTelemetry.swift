@@ -28,6 +28,22 @@ struct SourceTraceTelemetryEvent: Codable, Equatable {
         )
     }
 
+    /// 技术失败遥测（不需要产物）。
+    static func failure(
+        v1Status: String? = nil,
+        failureCode: String,
+        latencyMilliseconds: Int = 0
+    ) -> SourceTraceTelemetryEvent {
+        SourceTraceTelemetryEvent(
+            resolution: nil,
+            v1Status: v1Status,
+            selectedURLsAgree: nil,
+            latencyBucketMS: latencyBucket(from: latencyMilliseconds),
+            failureCode: failureCode,
+            candidateCount: 0
+        )
+    }
+
     private static func latencyBucket(from milliseconds: Int) -> Int {
         switch milliseconds {
         case ..<1_000: 1_000

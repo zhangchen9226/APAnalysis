@@ -50,6 +50,11 @@ struct QuestionDTO: Codable {
     var analysisV2: AIAnalysisV2?
     var analysisStateRaw: String?
     var analysisUpdatedAt: Date?
+    // 溯源 V2 可选字段（只含元数据、短摘录与哈希）
+    var sourceTraceSchemaVersion: Int?
+    var sourceTraceArtifactV2: SourceTraceArtifactV2?
+    var sourceTracePipelineVersion: String?
+    var sourceTraceUpdatedAt: Date?
 
     init(_ r: QuestionRecord) {
         id = r.id
@@ -101,6 +106,10 @@ struct QuestionDTO: Codable {
         analysisV2 = r.analysisV2
         analysisStateRaw = r.analysisV2 != nil ? r.analysisStateRaw : nil
         analysisUpdatedAt = r.analysisUpdatedAt
+        sourceTraceSchemaVersion = r.sourceTraceV2Artifact != nil ? r.sourceTraceSchemaVersion : nil
+        sourceTraceArtifactV2 = r.sourceTraceV2Artifact
+        sourceTracePipelineVersion = r.sourceTraceV2Artifact != nil ? r.sourceTracePipelineVersion : nil
+        sourceTraceUpdatedAt = r.sourceTraceUpdatedAt
     }
 
     func toModel() -> QuestionRecord {
@@ -146,6 +155,12 @@ struct QuestionDTO: Codable {
             record.analysisSchemaVersion = analysisSchemaVersion ?? 2
             record.analysisStateRaw = analysisStateRaw ?? "complete"
             record.analysisUpdatedAt = analysisUpdatedAt
+        }
+        if let artifact = sourceTraceArtifactV2 {
+            record.sourceTraceV2Artifact = artifact
+            record.sourceTraceSchemaVersion = sourceTraceSchemaVersion ?? 2
+            record.sourceTracePipelineVersion = sourceTracePipelineVersion ?? "v2.0.0"
+            record.sourceTraceUpdatedAt = sourceTraceUpdatedAt
         }
         return record
     }
