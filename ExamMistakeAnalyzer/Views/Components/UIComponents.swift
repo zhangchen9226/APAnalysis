@@ -19,6 +19,7 @@ extension QuestionType {
         case .shuliang: return .pink
         case .ziliao: return .teal
         case .changshi: return .indigo
+        case .zhengzhiLilun: return .red
         case .qita: return .gray
         }
     }

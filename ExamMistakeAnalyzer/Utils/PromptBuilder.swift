@@ -166,6 +166,8 @@ enum PromptBuilder {
             return "判断推理：图形推理按规律体系，定义判断按要素法，类比推理按关系层级，逻辑判断按翻译推理与加强削弱。"
         case .changshi:
             return "常识判断：用关键词与排除法定位知识盲区。"
+        case .zhengzhiLilun:
+            return "政治理论：依据已审核内容包中的来源事实作答，不凭空编造当前政治事实。"
         case .qita:
             return "其他题型：按通用审题、推理与作答流程复盘。"
         }

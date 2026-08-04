@@ -5,6 +5,11 @@ struct TrainingHubView: View {
     var body: some View {
         List {
             NavigationLink {
+                PoliticalTheoryView()
+            } label: {
+                Label("政治理论", systemImage: "flag.checkered")
+            }
+            NavigationLink {
                 ReviewView()
             } label: {
                 Label("复盘训练", systemImage: "arrow.triangle.2.circlepath")
