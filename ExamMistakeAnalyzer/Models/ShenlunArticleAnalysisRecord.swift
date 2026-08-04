@@ -37,7 +37,7 @@ final class ShenlunArticleAnalysisRecord {
 }
 
 /// 文章分析状态。
-enum ShenlunArticleState: String, Equatable {
+enum ShenlunArticleState: String, CaseIterable, Equatable {
     case pending
     case running
     case succeeded
