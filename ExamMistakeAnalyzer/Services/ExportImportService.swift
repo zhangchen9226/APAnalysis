@@ -180,6 +180,114 @@ enum ExportImportError: LocalizedError {
     }
 }
 
+// MARK: - 申论 V2 备份 DTO
+
+struct ShenlunArticleDTO: Codable {
+    var id: UUID
+    var articleURL: String
+    var bodyFingerprint: String
+    var stateRaw: String
+    var pipelineVersion: String
+    var analyzedAt: Date?
+    var acceptedCount: Int
+    var rejectedCount: Int
+
+    init(_ record: ShenlunArticleAnalysisRecord) {
+        id = record.id
+        articleURL = record.articleURL
+        bodyFingerprint = record.bodyFingerprint
+        stateRaw = record.stateRaw
+        pipelineVersion = record.pipelineVersion
+        analyzedAt = record.analyzedAt
+        acceptedCount = record.acceptedCount
+        rejectedCount = record.rejectedCount
+    }
+
+    func toModel() -> ShenlunArticleAnalysisRecord {
+        ShenlunArticleAnalysisRecord(
+            id: id,
+            articleURL: articleURL,
+            bodyFingerprint: bodyFingerprint,
+            stateRaw: stateRaw,
+            pipelineVersion: pipelineVersion,
+            analyzedAt: analyzedAt,
+            acceptedCount: acceptedCount,
+            rejectedCount: rejectedCount
+        )
+    }
+}
+
+struct ShenlunMaterialDTO: Codable {
+    var id: UUID
+    var sourceURL: String
+    var sourceTitle: String
+    var sourceDate: String
+    var categoryRaw: String
+    var themeIDs: [String]
+    var roleRaw: String
+    var positionRaw: String
+    var itemText: String
+    var usageInstruction: String
+    var sourceExcerpt: String
+    var paragraphIndex: Int
+    var utf16Location: Int
+    var utf16Length: Int
+    var semanticKey: String
+    var groupKey: String
+    var priority: Int
+    var isFeatured: Bool
+    var articleFingerprint: String
+    var createdAt: Date
+
+    init(_ record: ShenlunMaterialRecord) {
+        id = record.id
+        sourceURL = record.sourceURL
+        sourceTitle = record.sourceTitle
+        sourceDate = record.sourceDate
+        categoryRaw = record.categoryRaw
+        themeIDs = record.themeIDs
+        roleRaw = record.roleRaw
+        positionRaw = record.positionRaw
+        itemText = record.itemText
+        usageInstruction = record.usageInstruction
+        sourceExcerpt = record.sourceExcerpt
+        paragraphIndex = record.paragraphIndex
+        utf16Location = record.utf16Location
+        utf16Length = record.utf16Length
+        semanticKey = record.semanticKey
+        groupKey = record.groupKey
+        priority = record.priority
+        isFeatured = record.isFeatured
+        articleFingerprint = record.articleFingerprint
+        createdAt = record.createdAt
+    }
+
+    func toModel() -> ShenlunMaterialRecord {
+        ShenlunMaterialRecord(
+            id: id,
+            sourceURL: sourceURL,
+            sourceTitle: sourceTitle,
+            sourceDate: sourceDate,
+            categoryRaw: categoryRaw,
+            themeIDs: themeIDs,
+            roleRaw: roleRaw,
+            positionRaw: positionRaw,
+            itemText: itemText,
+            usageInstruction: usageInstruction,
+            sourceExcerpt: sourceExcerpt,
+            paragraphIndex: paragraphIndex,
+            utf16Location: utf16Location,
+            utf16Length: utf16Length,
+            semanticKey: semanticKey,
+            groupKey: groupKey,
+            priority: priority,
+            isFeatured: isFeatured,
+            articleFingerprint: articleFingerprint,
+            createdAt: createdAt
+        )
+    }
+}
+
 /// 负责把错题导出为 JSON 文件 / 从 JSON 文件导入。
 @MainActor
 final class ExportImportService {
@@ -209,6 +317,28 @@ final class ExportImportService {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(dtos) else {
+            throw ExportImportError.encodeFailed
+        }
+        return data
+    }
+
+    /// 申论 V2 备份（不含内置文章正文）。
+    static func exportShenlun(
+        articles: [ShenlunArticleAnalysisRecord],
+        materials: [ShenlunMaterialRecord]
+    ) throws -> Data {
+        struct Container: Encodable {
+            var articles: [ShenlunArticleDTO]
+            var materials: [ShenlunMaterialDTO]
+        }
+        let container = Container(
+            articles: articles.map(ShenlunArticleDTO.init),
+            materials: materials.map(ShenlunMaterialDTO.init)
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(container) else {
             throw ExportImportError.encodeFailed
         }
         return data

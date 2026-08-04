@@ -41,4 +41,35 @@ final class ExportImportV2Tests: XCTestCase {
         let data = try ExportImportService.export([record])
         XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("旧版原始文本"))
     }
+
+    func testShenlunBackupRoundTripWithoutArticleBodies() throws {
+        let article = ShenlunArticleAnalysisRecord(
+            articleURL: "https://example.org/article/1",
+            bodyFingerprint: "abc",
+            stateRaw: "succeeded"
+        )
+        let material = ShenlunMaterialRecord(
+            sourceURL: "https://example.org/article/1",
+            itemText: "推进基层治理需要精准回应群众需求",
+            groupKey: "g1",
+            isFeatured: true
+        )
+        let data = try ExportImportService.exportShenlun(
+            articles: [article],
+            materials: [material]
+        )
+        let json = String(decoding: data, as: UTF8.self)
+        XCTAssertFalse(json.contains("完整文章正文"))
+
+        struct Container: Decodable {
+            var articles: [ShenlunArticleDTO]
+            var materials: [ShenlunMaterialDTO]
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let container = try decoder.decode(Container.self, from: data)
+        XCTAssertEqual(container.articles.count, 1)
+        XCTAssertEqual(container.materials.first?.groupKey, "g1")
+        XCTAssertEqual(container.materials.first?.toModel().itemText, "推进基层治理需要精准回应群众需求")
+    }
 }
