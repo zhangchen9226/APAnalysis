@@ -5,6 +5,11 @@ struct MaterialsHubView: View {
     var body: some View {
         List {
             NavigationLink {
+                StudyCardLibraryView()
+            } label: {
+                Label("方法卡（离线）", systemImage: "square.stack.3d.up")
+            }
+            NavigationLink {
                 ShenlunMaterialView()
             } label: {
                 Label("申论素材", systemImage: "newspaper")
