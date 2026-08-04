@@ -63,18 +63,22 @@ API Key **没有硬编码**。首次使用请进入 **设置页 → DeepSeek 配
 
 未配置百度搜索 Key、搜索失败或证据不足，都不会影响 OCR、保存题目和后续 AI 分析。可在错题详情页查看候选与排除原因，或点击“重新溯源”。
 
+## 功能开关
+
+生产默认：`analysisV2` / `captureFlowV2` / `sourceTraceV2` / `shenlunV2` / `learningLoopV2` **关闭**；`softTheme` 与 `sourceTraceShadowMode` **开启**。
+Debug 构建可在 **设置 → 功能开关（调试）** 覆盖；冷启动后由 `AppComposition` 重新装载。关闭某能力不会删除已有数据。
+
 ## 目录结构
 
 ```
 ExamMistakeAnalyzer/
-├── App/                ExamMistakeAnalyzerApp.swift（入口 + ModelContainer）
-├── Models/             QuestionRecord / AIAnalysisResult / QuestionType 等
-├── Services/           OCR / DeepSeek / Storage / ExportImport / AppSettings
+├── App/                入口、AppComposition 组合根、导航状态
+├── Models/             QuestionRecord / AIAnalysisV2 / SourceTrace / Shenlun / Study*
+├── Services/           OCR / DeepSeek / Analysis / SourceTrace / Shenlun / FeatureFlags
 ├── ViewModels/         各页面 ViewModel（MVVM）
-├── Views/              Dashboard / AddQuestion / QuestionList / QuestionDetail
-│                       / Review / Statistics / Settings / Components
-├── Utils/              PromptBuilder / OCRParser / KeychainHelper / DateReviewScheduler
-└── Resources/          Assets.xcassets（AppIcon / AccentColor）
+├── Views/              Today / AddQuestion / Question* / Training / Materials / Profile
+├── Utils/              PromptBuilder / Analysis* / AdaptiveReview / Source* / Shenlun*
+└── Resources/          Assets.xcassets
 ```
 
 ## 功能概览

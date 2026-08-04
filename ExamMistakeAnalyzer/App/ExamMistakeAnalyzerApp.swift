@@ -3,12 +3,18 @@ import SwiftData
 
 @main
 struct ExamMistakeAnalyzerApp: App {
-    @StateObject private var settings = AppSettings()
+    @StateObject private var settings: AppSettings
     @StateObject private var navigation = AppNavigationState()
-    @StateObject private var composition = AppComposition(
-        flags: FeatureFlags.load(),
-        dependencies: .live
-    )
+    @StateObject private var composition: AppComposition
+
+    init() {
+        let settings = AppSettings()
+        _settings = StateObject(wrappedValue: settings)
+        _composition = StateObject(wrappedValue: AppComposition(
+            flags: FeatureFlags.load(),
+            dependencies: .init(settings: settings)
+        ))
+    }
 
     /// SwiftData 容器：默认启用 iCloud + CloudKit Private DB 自动同步文本类错题数据。
     /// 图片不进 SwiftData/CloudKit（见 ImageFileStorage），只同步小字符串字段。
@@ -77,10 +83,20 @@ struct ExamMistakeAnalyzerApp: App {
 /// 按平台分发根视图：iOS 用 TabView，macOS 用 NavigationSplitView。
 private struct RootView: View {
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var composition: AppComposition
     @Environment(\.colorScheme) private var systemScheme
 
     private var tokens: AppThemeTokens {
-        AppThemeTokens.tokens(for: settings.themePreference, systemDark: systemScheme == .dark)
+        let preference: AppThemePreference
+        if composition.flags.softTheme {
+            preference = settings.themePreference
+        } else if settings.themePreference == .softDark {
+            // softTheme 关闭时禁止柔和暗色，回退跟随系统语义
+            preference = .system
+        } else {
+            preference = settings.themePreference
+        }
+        return AppThemeTokens.tokens(for: preference, systemDark: systemScheme == .dark)
     }
 
     var body: some View {
@@ -92,6 +108,10 @@ private struct RootView: View {
             #endif
         }
         .environment(\.appTheme, tokens)
-        .preferredColorScheme(settings.themePreference.colorScheme)
+        .preferredColorScheme(
+            composition.flags.softTheme
+                ? settings.themePreference.colorScheme
+                : (settings.themePreference == .softDark ? nil : settings.themePreference.colorScheme)
+        )
     }
 }

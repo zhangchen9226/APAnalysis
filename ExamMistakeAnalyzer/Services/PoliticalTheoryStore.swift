@@ -15,13 +15,18 @@ struct PoliticalTheoryStore {
         return try? JSONDecoder().decode(PoliticalTheoryCatalog.self, from: data)
     }
 
-    static func validate(_ catalog: PoliticalTheoryCatalog) -> [PoliticalTheoryValidationError] {
+    static func validate(
+        _ catalog: PoliticalTheoryCatalog,
+        now: Date = .now,
+        maximumAgeDays: Int = 180
+    ) -> [PoliticalTheoryValidationError] {
         var errors: [PoliticalTheoryValidationError] = []
         if catalog.schemaVersion != currentSchemaVersion {
             errors.append(.unsupportedSchema(catalog.schemaVersion))
         }
         let itemIDs = Set(catalog.items.map(\.id))
-        if itemIDs.count != catalog.items.count {
+        let questionIDs = Set(catalog.questions.map(\.id))
+        if itemIDs.count != catalog.items.count || questionIDs.count != catalog.questions.count {
             errors.append(.duplicateIDs)
         }
         for item in catalog.items {
@@ -29,7 +34,7 @@ struct PoliticalTheoryStore {
                 || item.sourceURL.scheme != "https" {
                 errors.append(.missingSource)
             }
-            if item.checkedDate.isEmpty {
+            if !isRecent(item.checkedDate, now: now, maximumAgeDays: maximumAgeDays) {
                 errors.append(.staleItem(item.id))
             }
         }
@@ -39,11 +44,23 @@ struct PoliticalTheoryStore {
                 continue
             }
             if question.sourceIDs.isEmpty
-                || !question.sourceIDs.allSatisfy(itemIDs.contains) {
+                || !question.sourceIDs.allSatisfy(itemIDs.contains)
+                || question.itemIDs.isEmpty
+                || !question.itemIDs.allSatisfy(itemIDs.contains) {
                 errors.append(.missingSource)
             }
         }
         return errors
+    }
+
+    private static func isRecent(_ value: String, now: Date, maximumAgeDays: Int) -> Bool {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let date = formatter.date(from: value),
+              let cutoff = Calendar(identifier: .gregorian)
+                .date(byAdding: .day, value: -maximumAgeDays, to: now) else { return false }
+        return date >= cutoff && date <= now
     }
 
     static func isValid(_ catalog: PoliticalTheoryCatalog) -> Bool {

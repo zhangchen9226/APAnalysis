@@ -10,6 +10,7 @@ final class ReviewViewModel: ObservableObject {
     @Published var selectedAnswer: String = ""   // 用户本次重新选择的答案
     @Published var hasSubmitted = false          // 是否已提交、可展示答案
     @Published var finished = false
+    @Published var errorMessage: String?
 
     private let now: Date
     private let calendar: Calendar
@@ -34,7 +35,7 @@ final class ReviewViewModel: ObservableObject {
         records
             .map { record in
                 let scheduled = record.nextReviewAt
-                    ?? Self.defaultFirstReview(now: now, calendar: calendar)
+                    ?? Self.defaultFirstReview(createdAt: record.createdAt, calendar: calendar)
                 return (record, scheduled)
             }
             .filter { $0.1 <= now }
@@ -48,8 +49,8 @@ final class ReviewViewModel: ObservableObject {
             .map(\.0)
     }
 
-    static func defaultFirstReview(now: Date, calendar: Calendar) -> Date {
-        calendar.date(byAdding: .day, value: 1, to: now) ?? now
+    static func defaultFirstReview(createdAt: Date, calendar: Calendar) -> Date {
+        calendar.date(byAdding: .day, value: 1, to: createdAt) ?? createdAt
     }
 
     /// 从到期错题中构建队列（最多 limit 题）。
@@ -73,12 +74,15 @@ final class ReviewViewModel: ObservableObject {
     }
 
     /// 用户自评后写回调度状态与学习事件（同一 context 一次保存），再进入下一题。
+    @discardableResult
     func record(
         outcome: AdaptiveReviewOutcome,
         storage: StorageService,
         eventStore: StudyEventStore
-    ) {
+    ) -> ReviewEvent? {
+        var madeEvent: ReviewEvent?
         if let current {
+            let stageBefore = current.reviewStage
             let transition = AdaptiveReviewScheduler.transition(
                 stage: current.reviewStage,
                 lapses: current.reviewLapseCount,
@@ -94,18 +98,42 @@ final class ReviewViewModel: ObservableObject {
             current.masteryEnum = outcome == .mastered ? .mastered : .needsWork
             current.updatedAt = now
 
+            let event = ReviewEvent.make(
+                questionID: current.id,
+                stageBefore: stageBefore,
+                transition: transition,
+                outcome: outcome,
+                wasCorrect: isCorrect,
+                now: now
+            )
+            madeEvent = event
+
             eventStore.insert(StudyEventRecord(
                 kind: .review,
                 occurredAt: now,
                 module: current.typeEnum.rawValue,
                 sourceID: current.id.uuidString,
+                planTaskKey: "\(DailyPlanBuilder.dateKey(for: now, calendar: calendar))-due-review",
                 attemptedCount: 1,
                 correctCount: isCorrect ? 1 : 0,
-                outcome: outcome.rawValue
+                outcome: outcome.rawValue,
+                metadata: [
+                    "stageBefore": "\(stageBefore)",
+                    "stageAfter": "\(transition.newStage)",
+                    "intervalDays": "\(transition.intervalDays)"
+                ]
             ))
-            storage.save()
+            do {
+                try storage.context.save()
+                errorMessage = nil
+            } catch {
+                storage.context.rollback()
+                errorMessage = "复盘结果保存失败，请重试：\(error.localizedDescription)"
+                return nil
+            }
         }
         advance()
+        return madeEvent
     }
 
     private func advance() {

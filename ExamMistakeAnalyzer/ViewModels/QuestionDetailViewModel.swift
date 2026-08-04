@@ -24,7 +24,7 @@ enum AnalysisSection: String, CaseIterable, Hashable {
     case trap
 }
 
-/// 错题详情页：V1 能力保留，V2 核心分析先于详情可见。
+/// 错题详情页：按组合根开关在 V1 / V2 之间切换；默认关 V2 时走遗留路径。
 @MainActor
 final class QuestionDetailViewModel: ObservableObject {
     @Published var isAnalyzing = false
@@ -37,19 +37,27 @@ final class QuestionDetailViewModel: ObservableObject {
 
     typealias HasSearchConfiguration = (AppSettings) -> Bool
     typealias TraceSource = (String, [String], QuestionSubtype?, AppSettings) async throws -> SourceTraceResult
+    typealias LegacyAnalyzer = (QuestionRecord, AppSettings) async throws -> (AIAnalysisResult, String)
 
     private let hasSearchConfiguration: HasSearchConfiguration
     private let traceSource: TraceSource
+    private let legacyAnalyzer: LegacyAnalyzer
+
+    private var analysisMode: AppComposition.AnalysisMode = .legacy
+    private var featureFlags = FeatureFlags()
     private var injectedAnalysisService: AnalysisService?
     private var lazyAnalysisService: AnalysisService?
     private var injectedSourceTraceCoordinator: SourceTraceCoordinator?
     private var lazySourceTraceCoordinator: SourceTraceCoordinator?
+    private var didConfigureFromComposition = false
 
     init(
         analysisService: AnalysisService? = nil,
         sourceTraceCoordinator: SourceTraceCoordinator? = nil,
         initialAnalysis: AIAnalysisV2? = nil,
         initialAnalysisState: AnalysisGenerationState = .idle,
+        analysisMode: AppComposition.AnalysisMode = .legacy,
+        featureFlags: FeatureFlags = FeatureFlags(),
         hasSearchConfiguration: @escaping HasSearchConfiguration = { $0.hasBaiduSearchAPIKey },
         traceSource: @escaping TraceSource = { stem, options, subtype, settings in
             try await settings.makeSourceTracingService().trace(
@@ -57,21 +65,62 @@ final class QuestionDetailViewModel: ObservableObject {
                 options: options,
                 aiSubtype: subtype
             )
+        },
+        legacyAnalyzer: @escaping LegacyAnalyzer = { record, settings in
+            try await settings.makeDeepSeekService().analyzeQuestion(record: record)
         }
     ) {
         self.injectedAnalysisService = analysisService
         self.injectedSourceTraceCoordinator = sourceTraceCoordinator
         self.hasSearchConfiguration = hasSearchConfiguration
         self.traceSource = traceSource
+        self.legacyAnalyzer = legacyAnalyzer
+        // 显式注入 AnalysisService 时视为 V2（测试夹具与组合根）；否则尊重 analysisMode 参数。
+        self.analysisMode = analysisService != nil ? .v2 : analysisMode
+        self.featureFlags = featureFlags
         self.currentAnalysis = initialAnalysis
         self.analysisState = initialAnalysisState
     }
 
+    /// 从组合根注入模式与依赖；详情页 onAppear 调用，禁止子系统散读 UserDefaults。
+    func configure(from composition: AppComposition) {
+        guard !didConfigureFromComposition else { return }
+        didConfigureFromComposition = true
+        analysisMode = composition.analysisMode
+        featureFlags = composition.flags
+        // 正式请求按调用时传入的 AppSettings 构造，确保用户刚更新的 Key/URL 立即生效。
+        // 显式 init 注入仅保留给测试夹具，不从组合根缓存网络客户端。
+    }
+
+    // MARK: - 统一重新分析入口
+
+    /// UI 统一入口：按功能开关分发 V1 / V2。
+    func reanalyze(record: QuestionRecord, storage: StorageService? = nil, settings: AppSettings? = nil) async {
+        switch analysisMode {
+        case .v2:
+            await reanalyzeV2(record: record, storage: storage, settings: settings)
+        case .legacy:
+            guard let settings, let storage else {
+                errorMessage = "缺少分析配置"
+                return
+            }
+            await reanalyzeLegacy(record: record, settings: settings, storage: storage)
+        }
+    }
+
     // MARK: - V2 分析（核心先行）
 
-    func reanalyze(record: QuestionRecord, storage: StorageService? = nil, settings: AppSettings? = nil) async {
+    private func reanalyzeV2(record: QuestionRecord, storage: StorageService?, settings: AppSettings?) async {
+        // 注入了 AnalysisService 时允许无 settings（单元测试）；真实路径仍校验 Key。
+        if injectedAnalysisService == nil {
+            guard let settings, settings.hasAPIKey else {
+                errorMessage = "尚未配置 DeepSeek API Key，请前往设置页填写。"
+                analysisState = .degraded
+                return
+            }
+        }
         guard let service = analysisService(for: settings) else {
-            errorMessage = "尚未配置 DeepSeek API Key，请前往设置页填写。"
+            errorMessage = "分析服务不可用。"
             analysisState = .degraded
             return
         }
@@ -95,7 +144,9 @@ final class QuestionDetailViewModel: ObservableObject {
 
     /// 仅在用户展开缺失区块时请求详情；取消/失败回到 coreReady。
     func loadDetails(record: QuestionRecord, storage: StorageService? = nil, settings: AppSettings? = nil) async {
+        guard analysisMode == .v2 else { return }
         guard let core = currentAnalysis ?? record.analysisV2,
+              let settings,
               let service = analysisService(for: settings) else {
             return
         }
@@ -111,8 +162,12 @@ final class QuestionDetailViewModel: ObservableObject {
             case .valid(let merged, let metadata):
                 currentAnalysis = merged
                 record.applyAnalysisV2(merged, metadata: metadata)
-                storage?.save()
-                analysisState = .complete
+                if storage?.save() == false {
+                    analysisState = .coreReady
+                    errorMessage = "完整分析保存失败，请重试。"
+                } else {
+                    analysisState = .complete
+                }
             case .degraded(let errors, _):
                 analysisState = .coreReady
                 errorMessage = "详情生成失败：\(errors.map(\.persistenceCode).joined(separator: "、"))"
@@ -177,7 +232,10 @@ final class QuestionDetailViewModel: ObservableObject {
             expandedSections.remove(section.rawValue)
         } else {
             expandedSections.insert(section.rawValue)
-            if analysisState == .coreReady, let record {
+            if analysisMode == .v2,
+               analysisState == .coreReady,
+               !hasContent(section, in: currentAnalysis),
+               let record {
                 Task {
                     await loadDetails(record: record, storage: storage, settings: settings)
                 }
@@ -188,7 +246,7 @@ final class QuestionDetailViewModel: ObservableObject {
     // MARK: - V1 能力（保留）
 
     /// 重新进行 AI 分析（V1 路径）。
-    func reanalyze(record: QuestionRecord, settings: AppSettings, storage: StorageService) async {
+    func reanalyzeLegacy(record: QuestionRecord, settings: AppSettings, storage: StorageService) async {
         guard settings.hasAPIKey else {
             errorMessage = DeepSeekError.missingAPIKey.errorDescription
             return
@@ -197,16 +255,37 @@ final class QuestionDetailViewModel: ObservableObject {
         errorMessage = nil
         defer { isAnalyzing = false }
         do {
-            let service = settings.makeDeepSeekService()
-            let (result, raw) = try await service.analyzeQuestion(record: record)
+            let (result, raw) = try await legacyAnalyzer(record, settings)
             record.apply(result, rawText: raw)
-            storage.save()
+            guard storage.save() else {
+                errorMessage = "分析结果保存失败，请重试。"
+                return
+            }
+            // 若有 V2 投影可读则同步首屏状态
+            if let v2 = record.analysisV2 {
+                currentAnalysis = v2
+                analysisState = .coreReady
+            } else {
+                currentAnalysis = record.legacyAnalysisProjection
+                analysisState = .complete
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
+    /// 兼容旧调用签名：等价于 legacy 路径（仅当外部仍传全参数时）。
+    func reanalyze(record: QuestionRecord, settings: AppSettings, storage: StorageService) async {
+        await reanalyze(record: record, storage: storage, settings: settings)
+    }
+
     func retrace(record: QuestionRecord, settings: AppSettings, storage: StorageService) async {
+        // V2 开且非影子：走证据后端；否则走遗留选词填空路径
+        if featureFlags.sourceTraceV2, !featureFlags.sourceTraceShadowMode {
+            await traceV2(record: record, settings: settings, storage: storage)
+            return
+        }
+
         guard hasSearchConfiguration(settings) else {
             errorMessage = BaiduWebSearchError.missingAPIKey.errorDescription
             return
@@ -228,9 +307,17 @@ final class QuestionDetailViewModel: ObservableObject {
         do {
             let result = try await traceSource(record.questionStem, options, subtype, settings)
             record.applySourceTrace(result)
-            storage.save()
+            guard storage.save() else {
+                errorMessage = "溯源结果保存失败，请重试。"
+                return
+            }
+            // 影子模式：V2 并行不写覆盖结果
+            if featureFlags.sourceTraceShadowMode {
+                Task {
+                    await sourceTraceCoordinator(for: settings)?.runShadow(on: record)
+                }
+            }
         } catch {
-            // 搜索或 AI 核验错误都保留已有结果，避免临时故障覆盖之前的溯源证据。
             errorMessage = error.localizedDescription
         }
     }
@@ -246,7 +333,10 @@ final class QuestionDetailViewModel: ObservableObject {
         errorMessage = nil
         let state = await coordinator.trace(record: record)
         sourceTraceV2State = state
-        storage.save()
+        if state == .evidenceReady, !storage.save() {
+            sourceTraceV2State = .technicalFailure
+            errorMessage = "溯源证据保存失败，请重试。"
+        }
     }
 
     func shouldOfferSourceTrace(for record: QuestionRecord) -> Bool {
@@ -254,6 +344,7 @@ final class QuestionDetailViewModel: ObservableObject {
         if ![SourceTraceStatus.pending, .notApplicable].contains(record.sourceTraceResult.status) {
             return true
         }
+        if record.sourceTraceV2Artifact != nil { return true }
         return SourceTraceEngine.isCloze(
             stem: record.questionStem,
             options: record.options.map(\.text),
@@ -261,16 +352,46 @@ final class QuestionDetailViewModel: ObservableObject {
         )
     }
 
+    /// 掌握状态变更统一走 AdaptiveReview 间隔（3/7/15/30/60），消除 DateReview 双轨。
     func setMastery(_ status: MasteryStatus, record: QuestionRecord, storage: StorageService) {
+        let now = Date()
+        let outcome: AdaptiveReviewOutcome
+        switch status {
+        case .notReviewed:
+            outcome = .stillConfused
+        case .needsWork:
+            outcome = .partial
+        case .mastered:
+            outcome = .mastered
+        }
+        let transition = AdaptiveReviewScheduler.transition(
+            stage: record.reviewStage,
+            lapses: record.reviewLapseCount,
+            outcome: outcome,
+            now: now
+        )
         record.masteryEnum = status
-        record.updatedAt = .now
-        // 切换状态时同步刷新下次复盘时间
-        record.nextReviewAt = DateReviewScheduler.nextReviewDate(for: status)
-        storage.save()
+        record.reviewStage = transition.newStage
+        record.reviewLapseCount = transition.newLapseCount
+        record.nextReviewAt = transition.nextReviewAt
+        record.updatedAt = now
+        if !storage.save() {
+            errorMessage = "复盘状态保存失败，请重试。"
+        }
     }
 
     func delete(record: QuestionRecord, storage: StorageService) {
         storage.delete(record)
+    }
+
+    func hydrateFromRecord(_ record: QuestionRecord) {
+        if let v2 = record.analysisV2 {
+            currentAnalysis = v2
+            analysisState = .coreReady
+        } else if record.hasAIAnalysis {
+            currentAnalysis = record.legacyAnalysisProjection
+            analysisState = .complete
+        }
     }
 
     // MARK: - 私有
@@ -280,11 +401,15 @@ final class QuestionDetailViewModel: ObservableObject {
         case .valid(let analysis, let metadata):
             currentAnalysis = analysis
             record.applyAnalysisV2(analysis, metadata: metadata)
-            storage?.save()
-            analysisState = .coreReady
+            if storage?.save() == false {
+                analysisState = .degraded
+                errorMessage = "分析结果保存失败，请重试。"
+            } else {
+                analysisState = .coreReady
+            }
         case .degraded(let errors, _):
             record.applyAnalysisOutcome(outcome)
-            storage?.save()
+            _ = storage?.save()
             analysisState = .degraded
             errorMessage = "分析未通过校验：\(errors.map(\.persistenceCode).joined(separator: "、"))"
         case .cancelled:
@@ -303,7 +428,11 @@ final class QuestionDetailViewModel: ObservableObject {
     private func sourceTraceCoordinator(for settings: AppSettings?) -> SourceTraceCoordinator? {
         if let injected = injectedSourceTraceCoordinator { return injected }
         guard let settings, let gateway = settings.makeSourceTraceGateway() else { return nil }
-        let coordinator = SourceTraceCoordinator(traceRunner: { try await gateway.trace($0) })
+        let coordinator = SourceTraceCoordinator(
+            traceRunner: { try await gateway.trace($0) },
+            featureFlags: featureFlags,
+            telemetry: { SourceTraceTelemetryStore.shared.record($0) }
+        )
         lazySourceTraceCoordinator = coordinator
         return coordinator
     }

@@ -6,6 +6,7 @@ struct QuestionDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var composition: AppComposition
+    @Environment(\.appTheme) private var theme
 
     @Query private var allRecords: [QuestionRecord]
     @Bindable var record: QuestionRecord
@@ -13,6 +14,7 @@ struct QuestionDetailView: View {
 
     @State private var showEdit = false
     @State private var showDeleteConfirm = false
+    @State private var didConfigure = false
 
     private var storage: StorageService { StorageService(context: modelContext) }
 
@@ -31,9 +33,10 @@ struct QuestionDetailView: View {
 
                 questionCard
                 answerCard
-                if shouldShowSourceTrace { sourceTraceCard }
-                if let artifact = record.sourceTraceV2Artifact {
+                if composition.flags.sourceTraceV2, let artifact = record.sourceTraceV2Artifact {
                     sourceTraceV2Card(artifact)
+                } else if shouldShowSourceTrace {
+                    sourceTraceCard
                 }
                 if record.hasAIAnalysis { aiCard } else { aiPlaceholder }
                 if !similarRecords.isEmpty { similarCard }
@@ -45,7 +48,7 @@ struct QuestionDetailView: View {
             }
             .padding()
         }
-        .background(Color.platformGroupedBackground)
+        .background(theme.background)
         .navigationTitle("错题详情")
         .inlineNavigationTitle()
         .toolbar {
@@ -77,6 +80,12 @@ struct QuestionDetailView: View {
                 vm.delete(record: record, storage: storage)
                 dismiss()
             }
+        }
+        .onAppear {
+            guard !didConfigure else { return }
+            didConfigure = true
+            vm.configure(from: composition)
+            vm.hydrateFromRecord(record)
         }
     }
 
@@ -148,14 +157,22 @@ struct QuestionDetailView: View {
                 }
 
                 if artifact.candidates.count > 1 {
-                    DisclosureGroup("其他候选与排除原因（\(artifact.candidates.count)）") {
+                    DisclosureGroup("其他候选与排除原因（显示前 10 / 共 \(artifact.candidates.count)）") {
                         VStack(alignment: .leading, spacing: 8) {
-                            ForEach(artifact.candidates) { candidate in
+                            ForEach(Array(artifact.candidates.prefix(10))) { candidate in
                                 Text(candidate.title)
                                     .font(.callout.weight(.medium))
                                 Text(candidate.url)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
+                                Text("抓取状态：\(candidate.fetchStatus.rawValue)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                if let reason = candidate.exclusionReason, !reason.isEmpty {
+                                    Label(reason, systemImage: "xmark.circle")
+                                        .font(.caption2)
+                                        .foregroundStyle(.orange)
+                                }
                             }
                         }
                         .padding(.top, 6)
@@ -347,7 +364,7 @@ struct QuestionDetailView: View {
                 Label("AI 分析", systemImage: "sparkles")
                     .font(.headline).foregroundStyle(.purple)
 
-                if let v2 = record.analysisV2 {
+                if composition.analysisMode == .v2, let v2 = record.analysisV2 {
                     v2AnalysisCard(v2)
                 } else if hasStructured {
                     InfoBlock(title: "错误类型", systemImage: "exclamationmark.triangle", content: record.errorType, tint: .red)

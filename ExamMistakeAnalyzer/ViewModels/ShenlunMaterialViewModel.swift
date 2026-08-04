@@ -78,6 +78,7 @@ final class ShenlunMaterialViewModel: ObservableObject {
     @Published private(set) var groups: [ShenlunMaterialGroup] = []
     @Published private(set) var articleStates: [ShenlunArticleStatus] = []
     @Published var isLoading = false
+    @Published var errorMessage: String?
 
     private var repository: ShenlunMaterialRepository?
 
@@ -119,16 +120,21 @@ final class ShenlunMaterialViewModel: ObservableObject {
         guard let repository else { return }
         isLoading = true
         defer { isLoading = false }
-        let materials = (try? repository.materialRecords()) ?? []
-        let articles = (try? repository.articleRecords()) ?? []
-        groups = Self.buildGroups(from: materials)
-        articleStates = articles.map {
-            ShenlunArticleStatus(
-                articleURL: $0.articleURL,
-                state: ShenlunArticleState(rawValue: $0.stateRaw) ?? .pending,
-                acceptedCount: $0.acceptedCount,
-                analyzedAt: $0.analyzedAt
-            )
+        do {
+            let materials = try repository.materialRecords()
+            let articles = try repository.articleRecords()
+            groups = Self.buildGroups(from: materials)
+            articleStates = articles.map {
+                ShenlunArticleStatus(
+                    articleURL: $0.articleURL,
+                    state: ShenlunArticleState(rawValue: $0.stateRaw) ?? .pending,
+                    acceptedCount: $0.acceptedCount,
+                    analyzedAt: $0.analyzedAt
+                )
+            }
+            errorMessage = nil
+        } catch {
+            errorMessage = "素材库读取失败：\(error.localizedDescription)"
         }
     }
 

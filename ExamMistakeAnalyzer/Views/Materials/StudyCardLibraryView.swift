@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 离线方法卡库：按模块与子类搜索。
 struct StudyCardLibraryView: View {
-    @State private var cards = StudyCardStore.loadBundled()
+    @State private var cards = StudyCardStore.loadValidatedBundled()
     @State private var query = ""
 
     private var filtered: [StudyCard] {
@@ -24,6 +24,13 @@ struct StudyCardLibraryView: View {
                     description: Text("请检查内置数据文件是否打包进 App。")
                 )
             } else {
+                Section {
+                    NavigationLink {
+                        StudyCardReviewView(cards: cards)
+                    } label: {
+                        Label("复习全部到期卡片", systemImage: "rectangle.stack.badge.play")
+                    }
+                }
                 Section {
                     ForEach(filtered) { card in
                         NavigationLink {

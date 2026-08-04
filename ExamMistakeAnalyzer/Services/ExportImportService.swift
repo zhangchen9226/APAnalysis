@@ -36,6 +36,8 @@ struct QuestionDTO: Codable {
     var lastReviewedAt: Date?
     var nextReviewAt: Date?
     var masteryStatus: String
+    var reviewStage: Int?
+    var reviewLapseCount: Int?
     var sourceTraceStatus: String?
     var sourceTitle: String?
     var sourceURL: String?
@@ -92,6 +94,8 @@ struct QuestionDTO: Codable {
         lastReviewedAt = r.lastReviewedAt
         nextReviewAt = r.nextReviewAt
         masteryStatus = r.masteryStatus
+        reviewStage = r.reviewStage
+        reviewLapseCount = r.reviewLapseCount
         let source = r.sourceTraceResult
         sourceTraceStatus = source.status.rawValue
         sourceTitle = source.sourceTitle
@@ -136,6 +140,8 @@ struct QuestionDTO: Codable {
             reviewCount: reviewCount, lastReviewedAt: lastReviewedAt,
             nextReviewAt: nextReviewAt, masteryStatus: masteryStatus
         )
+        record.reviewStage = reviewStage ?? 0
+        record.reviewLapseCount = reviewLapseCount ?? 0
         if let status = sourceTraceStatus.flatMap(SourceTraceStatus.init(rawValue:)) {
             record.applySourceTrace(SourceTraceResult(
                 status: status,
@@ -157,9 +163,7 @@ struct QuestionDTO: Codable {
             record.analysisUpdatedAt = analysisUpdatedAt
         }
         if let artifact = sourceTraceArtifactV2 {
-            record.sourceTraceV2Artifact = artifact
-            record.sourceTraceSchemaVersion = sourceTraceSchemaVersion ?? 2
-            record.sourceTracePipelineVersion = sourceTracePipelineVersion ?? "v2.0.0"
+            try? record.applySourceTraceV2(artifact)
             record.sourceTraceUpdatedAt = sourceTraceUpdatedAt
         }
         return record
@@ -338,6 +342,10 @@ struct ShenlunPracticeDTO: Codable {
     var annotations: [ShenlunMaterialAnnotation]
     var candidatePoints: [ShenlunCandidatePoint]
     var drafts: [ShenlunDraftVersion]
+    var feedback: ShenlunFeedbackV2?
+    var answerDraft: String?
+    var isSubmitted: Bool?
+    var submittedAt: Date?
     var createdAt: Date
     var updatedAt: Date
 
@@ -347,6 +355,10 @@ struct ShenlunPracticeDTO: Codable {
         annotations = record.annotations
         candidatePoints = record.candidatePoints
         drafts = record.drafts
+        feedback = record.feedback
+        answerDraft = record.answerDraft
+        isSubmitted = record.isSubmitted
+        submittedAt = record.submittedAt
         createdAt = record.createdAt
         updatedAt = record.updatedAt
     }
@@ -358,6 +370,10 @@ struct ShenlunPracticeDTO: Codable {
             annotations: annotations,
             candidatePoints: candidatePoints,
             drafts: drafts,
+            feedback: feedback,
+            answerDraft: answerDraft ?? "",
+            isSubmitted: isSubmitted ?? false,
+            submittedAt: submittedAt,
             createdAt: createdAt,
             updatedAt: updatedAt
         )
@@ -423,6 +439,49 @@ struct ExamPaperReviewDTO: Codable {
     }
 }
 
+struct AppUserStateDTO: Codable {
+    var politicalTheoryCompletedItemIDs: [String]
+    var studyCardNextReviewDates: [String: Date]
+
+    static func capture(from defaults: UserDefaults = .standard) -> AppUserStateDTO {
+        let completed = defaults.stringArray(forKey: "political_theory_completed_items") ?? []
+        let dates: [String: Date]
+        if let data = defaults.data(forKey: "study_card_next_review_dates"),
+           let decoded = try? JSONDecoder().decode([String: Date].self, from: data) {
+            dates = decoded
+        } else {
+            dates = [:]
+        }
+        return AppUserStateDTO(
+            politicalTheoryCompletedItemIDs: Array(Set(completed)).sorted(),
+            studyCardNextReviewDates: dates
+        )
+    }
+
+    func restore(into defaults: UserDefaults = .standard) {
+        let existingCompleted = Set(
+            defaults.stringArray(forKey: "political_theory_completed_items") ?? []
+        )
+        defaults.set(
+            Array(existingCompleted.union(politicalTheoryCompletedItemIDs)).sorted(),
+            forKey: "political_theory_completed_items"
+        )
+
+        var mergedDates: [String: Date] = [:]
+        if let data = defaults.data(forKey: "study_card_next_review_dates"),
+           let decoded = try? JSONDecoder().decode([String: Date].self, from: data) {
+            mergedDates = decoded
+        }
+        for (cardID, date) in studyCardNextReviewDates {
+            mergedDates[cardID] = max(mergedDates[cardID] ?? date, date)
+        }
+        if let data = try? JSONEncoder().encode(mergedDates) {
+            defaults.set(data, forKey: "study_card_next_review_dates")
+        }
+        NotificationCenter.default.post(name: .learningDataDidChange, object: nil)
+    }
+}
+
 /// 版本化备份容器：只含用户数据与进度，不含密钥、原始 AI 响应、内置全文与音频。
 struct AppBackupDTO: Codable {
     var version: Int = 2
@@ -433,6 +492,7 @@ struct AppBackupDTO: Codable {
     var shenlunPractices: [ShenlunPracticeDTO]?
     var studyEvents: [StudyEventDTO]?
     var paperReviews: [ExamPaperReviewDTO]?
+    var userState: AppUserStateDTO?
 }
 
 /// 负责把错题导出为 JSON 文件 / 从 JSON 文件导入。
@@ -505,20 +565,24 @@ final class ExportImportService {
     // MARK: - 版本化备份 V2
 
     func exportBackupV2() throws -> Data {
-        let shenlunArticles = (try? storage.context.fetch(FetchDescriptor<ShenlunArticleAnalysisRecord>())) ?? []
-        let shenlunMaterials = (try? storage.context.fetch(FetchDescriptor<ShenlunMaterialRecord>())) ?? []
-        let shenlunPractices = (try? storage.context.fetch(FetchDescriptor<ShenlunPracticeRecord>())) ?? []
-        let studyEvents = (try? storage.context.fetch(FetchDescriptor<StudyEventRecord>())) ?? []
-        let paperReviews = (try? storage.context.fetch(FetchDescriptor<ExamPaperReview>())) ?? []
+        let questions = try storage.context.fetch(FetchDescriptor<QuestionRecord>(
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        ))
+        let shenlunArticles = try storage.context.fetch(FetchDescriptor<ShenlunArticleAnalysisRecord>())
+        let shenlunMaterials = try storage.context.fetch(FetchDescriptor<ShenlunMaterialRecord>())
+        let shenlunPractices = try storage.context.fetch(FetchDescriptor<ShenlunPracticeRecord>())
+        let studyEvents = try storage.context.fetch(FetchDescriptor<StudyEventRecord>())
+        let paperReviews = try storage.context.fetch(FetchDescriptor<ExamPaperReview>())
 
         let backup = AppBackupDTO(
             exportedAt: .now,
-            questions: storage.fetchAll().map(QuestionDTO.init),
+            questions: questions.map(QuestionDTO.init),
             shenlunArticles: shenlunArticles.map(ShenlunArticleDTO.init),
             shenlunMaterials: shenlunMaterials.map(ShenlunMaterialDTO.init),
             shenlunPractices: shenlunPractices.map(ShenlunPracticeDTO.init),
             studyEvents: studyEvents.map(StudyEventDTO.init),
-            paperReviews: paperReviews.map(ExamPaperReviewDTO.init)
+            paperReviews: paperReviews.map(ExamPaperReviewDTO.init),
+            userState: AppUserStateDTO.capture()
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -527,6 +591,18 @@ final class ExportImportService {
             throw ExportImportError.encodeFailed
         }
         return data
+    }
+
+    func exportBackupV2ToFile() throws -> URL {
+        let data = try exportBackupV2()
+        let filename = "公考学习备份_\(Self.timestamp()).json"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            throw ExportImportError.writeFailed(error.localizedDescription)
+        }
+        return url
     }
 
     /// 导入：兼容旧版顶层 [QuestionDTO] 与新版 AppBackupDTO；
@@ -546,51 +622,89 @@ final class ExportImportService {
         guard backup.version == 2 else {
             throw ExportImportError.decodeFailed("不支持的备份版本 \(backup.version)")
         }
+        try validateQuestions(backup.questions)
 
-        let existingIDs = Set(storage.fetchAll().map(\.id))
+        var existingIDs = Set(try storage.context.fetch(FetchDescriptor<QuestionRecord>()).map(\.id))
+        var articleIDs = Set(try storage.context.fetch(FetchDescriptor<ShenlunArticleAnalysisRecord>()).map(\.id))
+        var materialIDs = Set(try storage.context.fetch(FetchDescriptor<ShenlunMaterialRecord>()).map(\.id))
+        var practiceIDs = Set(try storage.context.fetch(FetchDescriptor<ShenlunPracticeRecord>()).map(\.id))
+        var eventIDs = Set(try storage.context.fetch(FetchDescriptor<StudyEventRecord>()).map(\.id))
+        var paperIDs = Set(try storage.context.fetch(FetchDescriptor<ExamPaperReview>()).map(\.id))
         var added = 0
-        for dto in backup.questions where !existingIDs.contains(dto.id) {
-            storage.context.insert(dto.toModel())
+        var createdImageFiles: [String] = []
+        for dto in backup.questions {
+            guard existingIDs.insert(dto.id).inserted else { continue }
+            let record = dto.toModel()
+            if let file = record.imageFileName { createdImageFiles.append(file) }
+            storage.context.insert(record)
             added += 1
         }
         for dto in backup.shenlunArticles ?? [] {
+            guard articleIDs.insert(dto.id).inserted else { continue }
             storage.context.insert(dto.toModel())
         }
         for dto in backup.shenlunMaterials ?? [] {
+            guard materialIDs.insert(dto.id).inserted else { continue }
             storage.context.insert(dto.toModel())
         }
         for dto in backup.shenlunPractices ?? [] {
+            guard practiceIDs.insert(dto.id).inserted else { continue }
             storage.context.insert(dto.toModel())
         }
         for dto in backup.studyEvents ?? [] {
+            guard eventIDs.insert(dto.id).inserted else { continue }
             storage.context.insert(dto.toModel())
         }
         for dto in backup.paperReviews ?? [] {
+            guard paperIDs.insert(dto.id).inserted else { continue }
             storage.context.insert(dto.toModel())
         }
         do {
             try storage.context.save()
         } catch {
             storage.context.rollback()
+            createdImageFiles.forEach { _ = ImageFileStorage.shared.delete(named: $0) }
+            throw ExportImportError.decodeFailed(error.localizedDescription)
+        }
+        backup.userState?.restore()
+        return added
+    }
+
+    private func importQuestionDTOs(_ dtos: [QuestionDTO]) throws -> Int {
+        try validateQuestions(dtos)
+        var existingIDs = Set(try storage.context.fetch(FetchDescriptor<QuestionRecord>()).map(\.id))
+        var added = 0
+        var createdImageFiles: [String] = []
+        for dto in dtos {
+            guard existingIDs.insert(dto.id).inserted else { continue }
+            let record = dto.toModel()
+            if let file = record.imageFileName { createdImageFiles.append(file) }
+            storage.context.insert(record)
+            added += 1
+        }
+        do {
+            try storage.context.save()
+        } catch {
+            storage.context.rollback()
+            createdImageFiles.forEach { _ = ImageFileStorage.shared.delete(named: $0) }
             throw ExportImportError.decodeFailed(error.localizedDescription)
         }
         return added
     }
 
-    private func importQuestionDTOs(_ dtos: [QuestionDTO]) throws -> Int {
-        let existingIDs = Set(storage.fetchAll().map(\.id))
-        var added = 0
-        for dto in dtos where !existingIDs.contains(dto.id) {
-            storage.context.insert(dto.toModel())
-            added += 1
+    private func validateQuestions(_ dtos: [QuestionDTO]) throws {
+        for dto in dtos {
+            if let version = dto.analysisSchemaVersion, version != 1 && version != 2 {
+                throw ExportImportError.decodeFailed("错题 \(dto.id) 使用不支持的分析版本 \(version)")
+            }
+            if let artifact = dto.sourceTraceArtifactV2 {
+                do {
+                    try artifact.validatedForPersistence()
+                } catch {
+                    throw ExportImportError.decodeFailed("错题 \(dto.id) 的溯源证据无效")
+                }
+            }
         }
-        do {
-            try storage.context.save()
-        } catch {
-            storage.context.rollback()
-            throw ExportImportError.decodeFailed(error.localizedDescription)
-        }
-        return added
     }
 
     /// 从 JSON 文件导入。重复 id 跳过，返回新增条数。
@@ -606,20 +720,7 @@ final class ExportImportService {
             throw ExportImportError.decodeFailed(error.localizedDescription)
         }
 
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let dtos = try? decoder.decode([QuestionDTO].self, from: data) else {
-            throw ExportImportError.decodeFailed("JSON 格式不正确")
-        }
-
-        let existingIDs = Set(storage.fetchAll().map(\.id))
-        var added = 0
-        for dto in dtos where !existingIDs.contains(dto.id) {
-            storage.context.insert(dto.toModel())
-            added += 1
-        }
-        storage.save()
-        return added
+        return try importBackupV2(data)
     }
 
     private static func timestamp() -> String {

@@ -38,9 +38,9 @@ final class AppComposition: ObservableObject {
     init(flags: FeatureFlags, dependencies: Dependencies = .live) {
         self.flags = flags
         self.analysisMode = flags.analysisV2 ? .v2 : .legacy
-        self.sourceTraceMode = flags.sourceTraceV2
-            ? (flags.sourceTraceShadowMode ? .shadow : .v2)
-            : .legacy
+        self.sourceTraceMode = flags.sourceTraceShadowMode
+            ? .shadow
+            : (flags.sourceTraceV2 ? .v2 : .legacy)
         self.capturePresentation = flags.captureFlowV2 ? .wizard : .legacy
 
         if flags.analysisV2 {

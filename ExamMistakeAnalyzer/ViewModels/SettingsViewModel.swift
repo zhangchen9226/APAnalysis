@@ -11,7 +11,7 @@ final class SettingsViewModel: ObservableObject {
 
     func exportData(using exporter: ExportImportService) {
         do {
-            let url = try exporter.exportToFile()
+            let url = try exporter.exportBackupV2ToFile()
             exportedFileURL = url
             showShareSheet = true
         } catch {
@@ -22,14 +22,18 @@ final class SettingsViewModel: ObservableObject {
     func importData(from url: URL, using exporter: ExportImportService) {
         do {
             let added = try exporter.importFromFile(url)
-            infoMessage = "成功导入 \(added) 条错题"
+            infoMessage = "备份已合并，新增 \(added) 条错题；申论、学习事件、套卷与离线进度已同步恢复。"
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     func clearAll(using storage: StorageService) {
-        storage.deleteAll()
-        infoMessage = "已清空全部本地错题数据"
+        do {
+            try storage.deleteAllData()
+            infoMessage = "已清空全部本地学习数据"
+        } catch {
+            errorMessage = "清空失败：\(error.localizedDescription)"
+        }
     }
 }

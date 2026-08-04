@@ -14,6 +14,7 @@ struct ExamPaperReviewEditorView: View {
                 TextField("套卷名称", text: $vm.paperName)
                 TextField("考试类型", text: $vm.examType)
                 DatePicker("考试日期", selection: $vm.dateTaken, displayedComponents: .date)
+                Stepper("总分 \(vm.totalScore)", value: $vm.totalScore, in: 0...300)
                 Stepper("总用时 \(vm.totalTimeMinutes) 分钟", value: $vm.totalTimeMinutes, in: 0...240)
             }
             Section("模块统计") {
@@ -31,23 +32,40 @@ struct ExamPaperReviewEditorView: View {
                 TextEditor(text: $vm.notes)
                     .frame(minHeight: 80)
             }
+            Section("下套目标") {
+                Stepper(
+                    "正确率目标 \(Int(vm.nextAccuracyTarget * 100))%",
+                    value: $vm.nextAccuracyTarget,
+                    in: 0.1...1.0,
+                    step: 0.01
+                )
+                Stepper(
+                    "速度目标 \(Int(vm.nextTimeTargetSecondsPerQuestion)) 秒/题",
+                    value: $vm.nextTimeTargetSecondsPerQuestion,
+                    in: 10...300,
+                    step: 5
+                )
+            }
             Section {
                 Button {
                     do {
                         try vm.save(into: modelContext, eventStore: eventStore)
                     } catch {
-                        vm.validationErrors.append(.negativeTime)
+                        vm.saveError = error.localizedDescription
                     }
                 } label: {
                     Text("保存套卷复盘")
                 }
-                .disabled(!vm.validate().isEmpty)
+                .disabled(!ExamPaperReviewAnalyzer.validate(vm.draft).isEmpty)
                 if let message = vm.savedMessage {
                     Text(message).foregroundStyle(.green)
                 }
                 if !vm.validationErrors.isEmpty {
                     Text(vm.validationErrors.map(\.description).joined(separator: "、"))
                         .foregroundStyle(.red)
+                }
+                if let saveError = vm.saveError {
+                    Text("保存失败：\(saveError)").foregroundStyle(.red)
                 }
             }
         }

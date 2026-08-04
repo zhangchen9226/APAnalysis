@@ -533,12 +533,14 @@ final class DeepSeekService {
 
     /// 结构化申论答题辅助反馈（不宣称官方分数）。
     func generateShenlunFeedback(
+        taskRequirement: String = "",
         answer: String,
         candidatePoints: [ShenlunCandidatePoint]
     ) async throws -> ShenlunFeedbackV2 {
         let content = try await freeformChat(
             system: PromptBuilder.shenlunFeedbackV2System(),
             user: PromptBuilder.shenlunFeedbackV2User(
+                taskRequirement: taskRequirement,
                 answer: answer,
                 candidatePoints: candidatePoints
             ),
@@ -549,6 +551,14 @@ final class DeepSeekService {
               let data = json.data(using: .utf8),
               let feedback = try? JSONDecoder().decode(ShenlunFeedbackV2.self, from: data) else {
             throw DeepSeekError.decodingFailed("AI 未返回有效的申论反馈 JSON")
+        }
+        let forbidden = ["官方评分", "官方分数", "阅卷分数"]
+        let allText = ([feedback.displayTitle, feedback.summary]
+            + feedback.strengths + feedback.weaknesses + feedback.suggestions).joined()
+        guard feedback.schemaVersion == 2,
+              feedback.disclaimer == "AI 辅助分析，不代表官方阅卷分数",
+              !forbidden.contains(where: allText.contains) else {
+            throw DeepSeekError.decodingFailed("AI 反馈未通过免责声明校验")
         }
         return feedback
     }
@@ -676,7 +686,21 @@ private extension DeepSeekService {
         let messages: [Message]
         let temperature: Double
         let response_format: ResponseFormat?
-        let max_tokens: Int? = nil
+        let max_tokens: Int?
+
+        init(
+            model: String,
+            messages: [Message],
+            temperature: Double,
+            response_format: ResponseFormat?,
+            max_tokens: Int? = nil
+        ) {
+            self.model = model
+            self.messages = messages
+            self.temperature = temperature
+            self.response_format = response_format
+            self.max_tokens = max_tokens
+        }
 
         struct Message: Encodable {
             let role: String

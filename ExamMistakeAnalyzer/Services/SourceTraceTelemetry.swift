@@ -54,3 +54,36 @@ struct SourceTraceTelemetryEvent: Codable, Equatable {
         }
     }
 }
+
+/// 有界本地影子指标仓库；事件本身已脱敏，不保存题干、查询、URL 或正文。
+@MainActor
+final class SourceTraceTelemetryStore {
+    static let shared = SourceTraceTelemetryStore()
+
+    private let defaults: UserDefaults
+    private let key = "source_trace_shadow_metrics_v1"
+    private let maximumEvents = 500
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    func record(_ event: SourceTraceTelemetryEvent) {
+        var events = load()
+        events.append(event)
+        if events.count > maximumEvents {
+            events.removeFirst(events.count - maximumEvents)
+        }
+        if let data = try? JSONEncoder().encode(events) {
+            defaults.set(data, forKey: key)
+        }
+    }
+
+    func load() -> [SourceTraceTelemetryEvent] {
+        guard let data = defaults.data(forKey: key),
+              let events = try? JSONDecoder().decode([SourceTraceTelemetryEvent].self, from: data) else {
+            return []
+        }
+        return events
+    }
+}

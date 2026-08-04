@@ -5,9 +5,13 @@ import SwiftData
 struct EditQuestionView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appTheme) private var theme
     @Bindable var record: QuestionRecord
 
     @State private var newTag = ""
+    @State private var saveError: String?
+    @State private var original: QuestionEditSnapshot?
+    @State private var didSave = false
     private let answerOptions = ["A", "B", "C", "D", "E"]
 
     var body: some View {
@@ -17,7 +21,7 @@ struct EditQuestionView: View {
                 Text("编辑错题").font(.headline)
                 Spacer()
                 Button {
-                    dismiss()
+                    cancel()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.title3).foregroundStyle(.secondary)
@@ -32,17 +36,15 @@ struct EditQuestionView: View {
             Divider()
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button("取消") { cancel() }
                     .keyboardShortcut(.cancelAction)
                 Button("完成") {
-                    record.updatedAt = .now
-                    try? modelContext.save()
-                    dismiss()
+                    save()
                 }
                 .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(Color.platformGroupedBackground)
+            .background(theme.background)
         }
         .frame(minWidth: 640, idealWidth: 720, minHeight: 600, idealHeight: 760)
         #else
@@ -51,16 +53,23 @@ struct EditQuestionView: View {
                 .navigationTitle("编辑错题")
                 .inlineNavigationTitle()
                 .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { cancel() }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("完成") {
-                            record.updatedAt = .now
-                            try? modelContext.save()
-                            dismiss()
+                            save()
                         }
                     }
                 }
         }
         #endif
+        .onAppear {
+            if original == nil { original = QuestionEditSnapshot(record: record) }
+        }
+        .onDisappear {
+            if !didSave { original?.restore(to: record) }
+        }
     }
 
     private var formBody: some View {
@@ -114,7 +123,41 @@ struct EditQuestionView: View {
                         .disabled(newTag.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            if let saveError {
+                Section {
+                    Text(saveError)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
+            }
         }
+        .scrollContentBackground(.hidden)
+        .background(theme.background)
+    }
+
+    private func invalidateTraceIfNeeded() {
+        if record.sourceTraceV2Artifact != nil,
+           !SourceTraceCoordinator.canReuseV2Artifact(for: record) {
+            record.invalidateSourceTraceV2()
+        }
+    }
+
+    private func save() {
+        invalidateTraceIfNeeded()
+        record.updatedAt = .now
+        do {
+            try modelContext.save()
+            saveError = nil
+            didSave = true
+            dismiss()
+        } catch {
+            saveError = "保存失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func cancel() {
+        original?.restore(to: record)
+        dismiss()
     }
 
     private func field(_ label: String, _ text: Binding<String>) -> some View {
@@ -129,5 +172,69 @@ struct EditQuestionView: View {
         guard !tag.isEmpty, !record.tags.contains(tag) else { return }
         record.tags.append(tag)
         newTag = ""
+    }
+}
+
+private struct QuestionEditSnapshot {
+    let updatedAt: Date
+    let questionStem: String
+    let optionA: String
+    let optionB: String
+    let optionC: String
+    let optionD: String
+    let optionE: String?
+    let questionType: String
+    let difficulty: Int
+    let correctAnswer: String
+    let userAnswer: String
+    let userReason: String
+    let tags: [String]
+    let sourceTraceResult: SourceTraceResult
+    let sourceTraceV2Artifact: SourceTraceArtifactV2?
+    let sourceTraceSchemaVersion: Int
+    let sourceTracePipelineVersion: String
+    let sourceTraceUpdatedAt: Date?
+
+    init(record: QuestionRecord) {
+        updatedAt = record.updatedAt
+        questionStem = record.questionStem
+        optionA = record.optionA
+        optionB = record.optionB
+        optionC = record.optionC
+        optionD = record.optionD
+        optionE = record.optionE
+        questionType = record.questionType
+        difficulty = record.difficulty
+        correctAnswer = record.correctAnswer
+        userAnswer = record.userAnswer
+        userReason = record.userReason
+        tags = record.tags
+        sourceTraceResult = record.sourceTraceResult
+        sourceTraceV2Artifact = record.sourceTraceV2Artifact
+        sourceTraceSchemaVersion = record.sourceTraceSchemaVersion
+        sourceTracePipelineVersion = record.sourceTracePipelineVersion
+        sourceTraceUpdatedAt = record.sourceTraceUpdatedAt
+    }
+
+    func restore(to record: QuestionRecord) {
+        record.updatedAt = updatedAt
+        record.questionStem = questionStem
+        record.optionA = optionA
+        record.optionB = optionB
+        record.optionC = optionC
+        record.optionD = optionD
+        record.optionE = optionE
+        record.questionType = questionType
+        record.difficulty = difficulty
+        record.correctAnswer = correctAnswer
+        record.userAnswer = userAnswer
+        record.userReason = userReason
+        record.tags = tags
+        record.applySourceTrace(sourceTraceResult)
+        record.sourceTraceV2Artifact = sourceTraceV2Artifact
+        record.sourceTraceSchemaVersion = sourceTraceSchemaVersion
+        record.sourceTracePipelineVersion = sourceTracePipelineVersion
+        record.sourceTraceUpdatedAt = sourceTraceUpdatedAt
+        record.updatedAt = updatedAt
     }
 }

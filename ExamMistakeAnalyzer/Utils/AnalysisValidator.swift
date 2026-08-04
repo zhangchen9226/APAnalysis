@@ -122,7 +122,7 @@ enum AnalysisValidator {
             errors.append(.missingSolution)
         }
 
-        let optionLetters = Set(input.options.map(Self.optionLetter(of:)))
+        let optionLetters = Set(input.options.indices.compactMap(Self.optionLetter(at:)))
         for note in value.optionNotes {
             if !optionLetters.contains(note.option) {
                 errors.append(.unknownOption(note.option))
@@ -204,8 +204,9 @@ enum AnalysisValidator {
         return parts.joined()
     }
 
-    private static func optionLetter(of option: String) -> String {
-        let trimmed = option.whitespaceTrimmed
-        return trimmed.isEmpty ? trimmed : String(trimmed.prefix(1))
+    private static func optionLetter(at index: Int) -> String? {
+        guard index >= 0, index < 26,
+              let scalar = UnicodeScalar(65 + index) else { return nil }
+        return String(Character(scalar))
     }
 }

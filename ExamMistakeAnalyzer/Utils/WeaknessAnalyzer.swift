@@ -16,11 +16,17 @@ struct WeaknessAnalyzer {
         records: [QuestionRecord],
         events: [StudyEventRecord]
     ) -> [WeaknessRank] {
-        var groups: [ErrorCategory: (count: Int, last: Date?)] = [:]
-        for record in records {
+        var groups: [ErrorCategory: (count: Int, first: Date?, last: Date?)] = [:]
+        for record in records where record.masteryEnum != .mastered {
+            guard record.analysisV2 != nil
+                    || !record.errorType.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             let category = stableErrorCategory(for: record)
-            var current = groups[category] ?? (count: 0, last: nil)
+            guard category != .other else { continue }
+            var current = groups[category] ?? (count: 0, first: nil, last: nil)
             current.count += 1
+            if current.first == nil || record.createdAt < (current.first ?? .distantFuture) {
+                current.first = record.createdAt
+            }
             if current.last == nil || record.createdAt > (current.last ?? .distantPast) {
                 current.last = record.createdAt
             }
@@ -33,7 +39,10 @@ struct WeaknessAnalyzer {
                     errorCode: category,
                     sampleCount: stats.count,
                     lastOccurrence: stats.last,
-                    dateRange: nil
+                    dateRange: {
+                        guard let first = stats.first, let last = stats.last else { return nil }
+                        return first...last
+                    }()
                 )
             }
             .sorted { $0.sampleCount > $1.sampleCount }

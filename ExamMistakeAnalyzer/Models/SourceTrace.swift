@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 enum QuestionSubtype: String, Codable {
     case cloze
@@ -130,6 +131,7 @@ struct TraceEvidence: Codable, Equatable {
 /// 一次搜索运行的证据（不含题干原文）。
 struct SearchRunEvidence: Codable, Equatable {
     var query: String
+    var queryHash: String? = nil
     var provider: String
     var requestID: String
     var candidateIDs: [String]
@@ -148,6 +150,7 @@ struct CandidatePageEvidence: Codable, Equatable, Identifiable {
     var bodyCoverage: Double
     var anchors: [String]
     var evidence: [TraceEvidence]
+    var exclusionReason: String? = nil
 }
 
 /// 来源图边：方向为“当前页 → 上游/canonical 页”。
@@ -172,11 +175,19 @@ struct SourceTraceDecisionV2: Codable, Equatable {
     var hasUnresolvedUpstream: Bool
     var reasonCodes: [String]
     var evidenceFamilies: [String]
+    var bestSecondScoreGap: Double? = nil
 }
 
 enum SourceTraceValidationError: Error, Equatable {
     case verifiedRequiresFetchedBody
     case verifiedRequiresClosedSourceChain
+    case verifiedRequiresBodyCoverage
+    case verifiedRequiresAnchors
+    case verifiedRequiresConfidence
+    case verifiedRequiresEvidenceFamilies
+    case verifiedRequiresUniqueRoot
+    case verifiedRequiresScoreGap
+    case verifiedCandidateExcluded
     case selectedCandidateMissing
     case excerptTooLong
     case nonHTTPURL(String)
@@ -196,6 +207,10 @@ struct SourceTraceArtifactV2: Codable, Equatable {
 
     /// 持久化前硬门禁：verifiedSource 必须有已抓取正文且来源链闭合。
     func validatedForPersistence() throws {
+        if let selectedID = decision.selectedCandidateID,
+           !candidates.contains(where: { $0.id == selectedID }) {
+            throw SourceTraceValidationError.selectedCandidateMissing
+        }
         if decision.resolution == .verifiedSource {
             guard let selectedID = decision.selectedCandidateID,
                   let selected = candidates.first(where: { $0.id == selectedID }) else {
@@ -204,8 +219,31 @@ struct SourceTraceArtifactV2: Codable, Equatable {
             if selected.fetchStatus != .succeeded {
                 throw SourceTraceValidationError.verifiedRequiresFetchedBody
             }
+            if selected.bodyCoverage < 0.60 {
+                throw SourceTraceValidationError.verifiedRequiresBodyCoverage
+            }
+            if Set(selected.anchors.filter { !$0.isEmpty }).count < 2 {
+                throw SourceTraceValidationError.verifiedRequiresAnchors
+            }
+            if decision.confidence < 0.85 {
+                throw SourceTraceValidationError.verifiedRequiresConfidence
+            }
+            let nonBodyFamilies = Set(decision.evidenceFamilies.filter { $0 != TraceEvidenceKind.bodyMatch.rawValue })
+            if nonBodyFamilies.count < 2 {
+                throw SourceTraceValidationError.verifiedRequiresEvidenceFamilies
+            }
+            guard let gap = decision.bestSecondScoreGap, gap >= 0.15 else {
+                throw SourceTraceValidationError.verifiedRequiresScoreGap
+            }
+            if let exclusion = selected.exclusionReason,
+               !exclusion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                throw SourceTraceValidationError.verifiedCandidateExcluded
+            }
             if decision.hasUnresolvedUpstream {
                 throw SourceTraceValidationError.verifiedRequiresClosedSourceChain
+            }
+            if sourceRoots(reachableFrom: selectedID).count != 1 {
+                throw SourceTraceValidationError.verifiedRequiresUniqueRoot
             }
         }
 
@@ -229,6 +267,39 @@ struct SourceTraceArtifactV2: Codable, Equatable {
         if let data = try? JSONEncoder().encode(self), data.count > 64 * 1024 {
             throw SourceTraceValidationError.oversizedArtifact
         }
+    }
+
+    /// 生产持久化只保留查询哈希，不保留可还原题干的查询原文。
+    func redactedForPersistence() -> SourceTraceArtifactV2 {
+        var copy = self
+        copy.queryRuns = queryRuns.map { run in
+            var redacted = run
+            if !run.query.isEmpty {
+                redacted.queryHash = SHA256.hash(data: Data(run.query.utf8))
+                    .map { String(format: "%02x", $0) }
+                    .joined()
+            }
+            redacted.query = ""
+            return redacted
+        }
+        return copy
+    }
+
+    private func sourceRoots(reachableFrom selectedID: String) -> Set<String> {
+        let outgoing = Dictionary(grouping: edges, by: \.fromPageID)
+        var roots: Set<String> = []
+        var visited: Set<String> = []
+        var stack = [selectedID]
+        while let current = stack.popLast() {
+            guard visited.insert(current).inserted else { continue }
+            let upstream = (outgoing[current] ?? []).map(\.toPageID)
+            if upstream.isEmpty {
+                roots.insert(current)
+            } else {
+                stack.append(contentsOf: upstream)
+            }
+        }
+        return roots
     }
 
     private func validateHTTPURL(_ urlString: String) throws {

@@ -51,20 +51,41 @@ enum SourceTraceGatewayError: LocalizedError, Equatable {
 
 /// 溯源请求：只编码白名单字段（题干哈希 + 查询片段 + 选项）。
 struct SourceTraceGatewayRequest: Encodable, Equatable {
+    var schemaVersion: Int = 2
+    var clientRequestId: String = UUID().uuidString
     var stemHash: String
     var queryFragments: [String]
     var options: [String]?
+    var subtype: String = "cloze"
+    var locale: String = "zh-CN"
 
     /// 从题干构造最小请求：不含用户答案、理由、标签、图片与记录 UUID。
     static func make(stem: String, options: [String], correctAnswer: String?) -> SourceTraceGatewayRequest {
         let normalized = SourceQueryBuilder.normalizedText(stem)
-        let hash = SHA256.hash(data: Data(normalized.utf8))
+        let normalizedOptions = options.map(SourceQueryBuilder.normalizedText)
+        let fingerprint = ([normalized] + normalizedOptions).joined(separator: "\u{1F}")
+        let hash = SHA256.hash(data: Data(fingerprint.utf8))
             .map { String(format: "%02x", $0) }
             .joined()
+        let correctOptionText: String? = correctAnswer.flatMap { answer in
+            guard let scalar = answer.uppercased().unicodeScalars.first else { return nil }
+            let index = Int(scalar.value) - 65
+            return options.indices.contains(index) ? options[index] : nil
+        }
+        var fragments = SourceQueryBuilder.fragments(
+            from: String(stem.prefix(4_000)),
+            correctOption: correctOptionText
+        )
+        .map { String($0.prefix(120)) }
+        .filter { $0.count >= 4 }
+        if fragments.isEmpty {
+            let fallback = String(normalized.prefix(120))
+            if fallback.count >= 4 { fragments = [fallback] }
+        }
         return SourceTraceGatewayRequest(
             stemHash: hash,
-            queryFragments: SourceQueryBuilder.fragments(from: stem, correctOption: correctAnswer),
-            options: options.isEmpty ? nil : options
+            queryFragments: Array(fragments.prefix(6)),
+            options: options.isEmpty ? nil : Array(options.prefix(5)).map { String($0.prefix(256)) }
         )
     }
 }
@@ -95,14 +116,20 @@ final class SourceTraceGateway {
         urlRequest.timeoutInterval = 25
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        urlRequest.setValue(UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
+        urlRequest.setValue(request.clientRequestId, forHTTPHeaderField: "Idempotency-Key")
         urlRequest.httpBody = try JSONEncoder().encode(request)
+        guard !request.queryFragments.isEmpty,
+              (urlRequest.httpBody?.count ?? 0) <= 16 * 1024 else {
+            throw SourceTraceGatewayError.unprocessable
+        }
 
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await session.data(for: urlRequest)
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
+        } catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            if error.code == .timedOut { throw SourceTraceGatewayError.timeout }
+            throw error
         } catch {
             throw error
         }
@@ -130,7 +157,26 @@ final class SourceTraceGateway {
             throw SourceTraceGatewayError.httpStatus(http.statusCode)
         }
 
-        guard let artifact = try? JSONDecoder().decode(SourceTraceArtifactV2.self, from: data) else {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            if let value = try? container.decode(String.self) {
+                let fractional = ISO8601DateFormatter()
+                fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                if let date = fractional.date(from: value) { return date }
+                let standard = ISO8601DateFormatter()
+                standard.formatOptions = [.withInternetDateTime]
+                if let date = standard.date(from: value) { return date }
+            }
+            if let interval = try? container.decode(Double.self) {
+                return Date(timeIntervalSinceReferenceDate: interval)
+            }
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Invalid ISO-8601 date"
+            )
+        }
+        guard let artifact = try? decoder.decode(SourceTraceArtifactV2.self, from: data) else {
             throw SourceTraceGatewayError.decodingFailed
         }
         guard artifact.schemaVersion == 2 else {

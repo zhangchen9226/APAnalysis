@@ -8,23 +8,27 @@ final class ExamPaperReviewViewModel: ObservableObject {
     @Published var examType = "行测"
     @Published var dateTaken = Date()
     @Published var totalTimeMinutes = 0
+    @Published var totalScore = 0
     @Published var moduleEntries: [ExamPaperModuleEntry] = ExamPaperReviewViewModel.defaultEntries
     @Published var knowledgeGapCount = 0
     @Published var methodUnfamiliarCount = 0
     @Published var carelessCount = 0
     @Published var timeShortageCount = 0
     @Published var notes = ""
+    @Published var nextAccuracyTarget = 0.80
+    @Published var nextTimeTargetSecondsPerQuestion = 60.0
     @Published var validationErrors: [ExamPaperValidationError] = []
     @Published var savedMessage: String?
+    @Published var saveError: String?
 
     static var defaultEntries: [ExamPaperModuleEntry] {
         [
-            .init(module: .yuyan, questionCount: 40, correctCount: 30, timeMinutes: 40),
-            .init(module: .panduan, questionCount: 40, correctCount: 32, timeMinutes: 35),
-            .init(module: .shuliang, questionCount: 15, correctCount: 8, timeMinutes: 20),
-            .init(module: .ziliao, questionCount: 20, correctCount: 12, timeMinutes: 25),
-            .init(module: .changshi, questionCount: 20, correctCount: 12, timeMinutes: 15),
-            .init(module: .zhengzhiLilun, questionCount: 20, correctCount: 12, timeMinutes: 15),
+            .init(module: .yuyan, questionCount: 40, correctCount: 0, timeMinutes: 0),
+            .init(module: .panduan, questionCount: 40, correctCount: 0, timeMinutes: 0),
+            .init(module: .shuliang, questionCount: 15, correctCount: 0, timeMinutes: 0),
+            .init(module: .ziliao, questionCount: 20, correctCount: 0, timeMinutes: 0),
+            .init(module: .changshi, questionCount: 20, correctCount: 0, timeMinutes: 0),
+            .init(module: .zhengzhiLilun, questionCount: 20, correctCount: 0, timeMinutes: 0),
         ]
     }
 
@@ -37,6 +41,7 @@ final class ExamPaperReviewViewModel: ObservableObject {
             paperName: paperName,
             examType: examType,
             dateTaken: dateTaken,
+            totalScore: totalScore,
             totalTimeMinutes: totalTimeMinutes,
             moduleEntries: moduleEntries,
             knowledgeGapCount: knowledgeGapCount,
@@ -44,8 +49,8 @@ final class ExamPaperReviewViewModel: ObservableObject {
             carelessCount: carelessCount,
             timeShortageCount: timeShortageCount,
             notes: notes,
-            nextAccuracyTarget: 0,
-            nextTimeTargetSecondsPerQuestion: 0
+            nextAccuracyTarget: nextAccuracyTarget,
+            nextTimeTargetSecondsPerQuestion: nextTimeTargetSecondsPerQuestion
         )
     }
 
@@ -72,7 +77,14 @@ final class ExamPaperReviewViewModel: ObservableObject {
                 : 0,
             outcome: "saved"
         ))
-        try context.save()
-        savedMessage = "已保存《\(paperName)》套卷复盘"
+        do {
+            try context.save()
+            saveError = nil
+            savedMessage = "已保存《\(paperName)》套卷复盘"
+        } catch {
+            context.rollback()
+            saveError = error.localizedDescription
+            throw error
+        }
     }
 }

@@ -10,6 +10,26 @@ final class WeaknessDrillViewModel: ObservableObject {
     @Published private(set) var selections: [String: String] = [:]
     @Published private(set) var submittedIDs: Set<String> = []
     @Published var sessionResult: PracticeSessionResult?
+    private var sessionStartedAt: Date?
+
+    func generate(records: [QuestionRecord], settings: AppSettings) async {
+        guard !records.isEmpty else {
+            errorMessage = "没有错题数据，无法分析薄弱环节"
+            return
+        }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            practiceContent = try await settings.makeDeepSeekService()
+                .generatePracticeQuestions(weaknessSummary: buildWeaknessSummary(records))
+            sessionStartedAt = .now
+            questions = []
+            sessionResult = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
 
     func generateV2(records: [QuestionRecord], settings: AppSettings) async {
         guard !records.isEmpty else {
@@ -24,6 +44,7 @@ final class WeaknessDrillViewModel: ObservableObject {
         do {
             let service = settings.makeDeepSeekService()
             questions = try await service.generatePracticeQuestionsV2(weaknessSummary: summary)
+            sessionStartedAt = .now
             selections = [:]
             submittedIDs = []
             sessionResult = nil
@@ -53,17 +74,50 @@ final class WeaknessDrillViewModel: ObservableObject {
         return submittedIDs.contains(question.id) ? question.correctAnswer : nil
     }
 
-    func finishSession() {
-        let correct = questions.filter {
-            submittedIDs.contains($0.id) && selections[$0.id] == $0.correctAnswer
+    func isCorrect(question index: Int) -> Bool {
+        guard questions.indices.contains(index),
+              let selection = selection(for: index) else { return false }
+        return Self.optionLabel(selection) == Self.optionLabel(questions[index].correctAnswer)
+    }
+
+    func finishSession(now: Date = .now) {
+        let correct = questions.indices.filter {
+            submittedIDs.contains(questions[$0].id) && isCorrect(question: $0)
         }.count
         sessionResult = PracticeSessionResult(
             attemptedCount: questions.count,
             correctCount: correct,
-            durationSeconds: 0,
+            durationSeconds: sessionStartedAt.map { max(0, Int(now.timeIntervalSince($0))) } ?? 0,
             targetErrorCodes: Array(Set(questions.map(\.targetErrorCode))),
             sourceType: questions.isEmpty ? "none" : "generated"
         )
+    }
+
+    func recordFinishedSession(
+        eventStore: StudyEventStore,
+        now: Date = .now,
+        calendar: Calendar = .beijingFixture
+    ) throws {
+        finishSession(now: now)
+        guard let sessionResult else { return }
+        try eventStore.record(StudyEventRecord(
+            kind: .practice,
+            occurredAt: now,
+            module: "weakness",
+            sourceID: UUID().uuidString,
+            planTaskKey: "\(DailyPlanBuilder.dateKey(for: now, calendar: calendar))-weakness",
+            attemptedCount: sessionResult.attemptedCount,
+            correctCount: sessionResult.correctCount,
+            durationSeconds: sessionResult.durationSeconds,
+            outcome: "completed",
+            metadata: ["sourceType": sessionResult.sourceType]
+        ))
+    }
+
+    private static func optionLabel(_ value: String) -> String {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard let first = trimmed.first, first >= "A", first <= "Z" else { return trimmed }
+        return String(first)
     }
 
     private func buildWeaknessSummary(_ records: [QuestionRecord]) -> String {

@@ -55,13 +55,12 @@ struct AppThemeTokens: Equatable {
     )
 
     static let softDark = AppThemeTokens(
-        backgroundHex: "#181A20",
-        surfaceHex: "#23262E",
-        elevatedSurfaceHex: "#2C303A",
+        backgroundHex: "#252A33",
+        surfaceHex: "#303743",
+        elevatedSurfaceHex: "#3A4351",
         primaryTextHex: "#F2F4F7",
-        secondaryTextHex: "#B6BDC8",
-        // 计划原值 #3A404B 在 #23262E 表面约 1.5:1，不满足 3:1；改用 #6B7585（3.25:1）
-        dividerHex: "#6B7585",
+        secondaryTextHex: "#C2C9D3",
+        dividerHex: "#7A8799",
         accentHex: "#6EA8FF",
         successHex: "#34D399",
         warningHex: "#FBBF24",

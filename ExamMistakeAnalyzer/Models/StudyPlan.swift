@@ -17,6 +17,7 @@ struct StudyTask: Equatable, Identifiable {
     var sourceSection: String
     var estimatedMinutes: Int
     var completionRule: String
+    var requiredEventCount: Int = 1
 }
 
 /// 按日稳定的学习计划。
@@ -35,6 +36,7 @@ enum DueReviewInput: Equatable {
     case none
     case ten
     case many
+    case count(Int)
 }
 
 enum WeaknessInput: Equatable {

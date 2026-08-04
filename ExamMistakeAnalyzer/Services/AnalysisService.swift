@@ -105,7 +105,13 @@ final class AnalysisService {
         }
         switch AnalysisValidator.validateAndNormalize(decoded, input: input) {
         case .valid(let normalized):
-            return .valid(Self.merge(core: core, details: normalized), response.metadata)
+            let merged = Self.merge(core: core, details: normalized)
+            switch AnalysisValidator.validateAndNormalize(merged, input: input) {
+            case .valid(let final):
+                return .valid(final, response.metadata)
+            case .invalid(let errors):
+                return .degraded(errors: errors, metadata: response.metadata)
+            }
         case .invalid(let errors):
             return .degraded(errors: errors, metadata: response.metadata)
         }

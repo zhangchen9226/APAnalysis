@@ -32,6 +32,66 @@ private final class ShenlunMaterialModel: ObservableObject {
         await analyze([article], title: article.title, settings: settings)
     }
 
+    func analyzeLatestV2(settings: AppSettings, context: ModelContext) async {
+        let repository = ShenlunMaterialRepository(context: context)
+        let succeededURLs: Set<String>
+        do {
+            succeededURLs = Set(try repository.articleRecords().filter {
+                $0.stateRaw == ShenlunArticleState.succeeded.rawValue
+            }.map(\.articleURL))
+        } catch {
+            errorMessage = "申论分析状态读取失败：\(error.localizedDescription)"
+            return
+        }
+        let pending = filtered.filter { !succeededURLs.contains($0.url) }
+        guard !pending.isEmpty else {
+            errorMessage = "当前筛选结果没有待分析文章。"
+            return
+        }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        for article in pending.prefix(5) {
+            do {
+                try await analyzeV2Article(article, settings: settings, repository: repository)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func analyzeV2(_ article: OpinionArticle, settings: AppSettings, context: ModelContext) async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            try await analyzeV2Article(
+                article,
+                settings: settings,
+                repository: ShenlunMaterialRepository(context: context)
+            )
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func analyzeV2Article(
+        _ article: OpinionArticle,
+        settings: AppSettings,
+        repository: ShenlunMaterialRepository
+    ) async throws {
+        guard settings.hasAPIKey else { throw DeepSeekError.missingAPIKey }
+        let service = settings.makeDeepSeekService()
+        let pipeline = ShenlunAnalysisPipeline { article, context in
+            try await service.generateShenlunAnalysis(article: article, context: context)
+        }
+        let outcome = await pipeline.analyze(article)
+        try repository.apply(outcome: outcome, article: article)
+        if outcome.acceptedCount == 0 {
+            throw DeepSeekError.decodingFailed("本次输出没有通过原文与字段校验，已保留上次有效素材。")
+        }
+    }
+
     private func analyze(_ source: [OpinionArticle], title: String, settings: AppSettings) async {
         guard settings.hasAPIKey else {
             errorMessage = "请先在设置页填写 DeepSeek API Key。"
@@ -60,28 +120,38 @@ private final class ShenlunMaterialModel: ObservableObject {
 
 struct ShenlunMaterialView: View {
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var composition: AppComposition
     @Environment(\.modelContext) private var modelContext
     @StateObject private var model = ShenlunMaterialModel()
     @Query private var articleRecords: [ShenlunArticleAnalysisRecord]
+    @State private var didAttemptMigration = false
 
     var body: some View {
         List {
-                Section("申论素材库（V2）") {
-                    NavigationLink {
-                        ShenlunMaterialLibraryView()
-                    } label: {
-                        Label("素材库（V2）", systemImage: "square.grid.2x2")
+                if composition.flags.shenlunV2 {
+                    Section("申论素材库（V2）") {
+                        NavigationLink {
+                            ShenlunMaterialLibraryView()
+                        } label: {
+                            Label("素材库（V2）", systemImage: "square.grid.2x2")
+                        }
+                        articleStateSummary
                     }
-                    articleStateSummary
                 }
 
                 Section {
                     Button {
-                        Task { await model.analyzeLatest(settings: settings) }
+                        Task {
+                            if composition.flags.shenlunV2 {
+                                await model.analyzeLatestV2(settings: settings, context: modelContext)
+                            } else {
+                                await model.analyzeLatest(settings: settings)
+                            }
+                        }
                     } label: {
                         Label("分析未处理文章", systemImage: "sparkles")
                     }
-                    .disabled(model.isLoading || model.pendingFiltered.isEmpty)
+                    .disabled(model.isLoading || !hasPendingArticles)
 
                     if model.isLoading {
                         HStack {
@@ -105,7 +175,7 @@ struct ShenlunMaterialView: View {
                         }
                     }
                 } footer: {
-                    Text("内置人民锐评 \(model.articles.count) 篇，已分析 \(model.analyzedURLs.count) 篇。每次只分析当前筛选结果里未处理的前 20 篇。")
+                    Text(footerSummary)
                 }
 
                 Section("文章列表") {
@@ -127,7 +197,7 @@ struct ShenlunMaterialView: View {
                                         .foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    if model.analyzedURLs.contains(article.url) {
+                                    if isAnalyzed(article) {
                                         Label("已分析", systemImage: "checkmark.circle.fill")
                                             .font(.caption2.weight(.medium))
                                             .foregroundStyle(.green)
@@ -146,7 +216,43 @@ struct ShenlunMaterialView: View {
             .navigationDestination(for: OpinionArticle.self) { article in
                 ShenlunArticleDetailView(article: article, model: model)
                     .environmentObject(settings)
+                    .environmentObject(composition)
             }
+            .onAppear {
+                guard composition.flags.shenlunV2, !didAttemptMigration else { return }
+                didAttemptMigration = true
+                do {
+                    _ = try ShenlunLegacyMigrationService(context: modelContext).migrateIfNeeded()
+                } catch {
+                    model.errorMessage = "旧申论数据迁移失败：\(error.localizedDescription)"
+                }
+            }
+    }
+
+    private var succeededV2URLs: Set<String> {
+        Set(articleRecords.filter {
+            $0.stateRaw == ShenlunArticleState.succeeded.rawValue
+        }.map(\.articleURL))
+    }
+
+    private var hasPendingArticles: Bool {
+        if composition.flags.shenlunV2 {
+            return model.filtered.contains { !succeededV2URLs.contains($0.url) }
+        }
+        return !model.pendingFiltered.isEmpty
+    }
+
+    private var footerSummary: String {
+        if composition.flags.shenlunV2 {
+            return "内置人民锐评 \(model.articles.count) 篇，V2 已完整分析 \(succeededV2URLs.count) 篇。每次处理当前筛选结果里待分析的前 5 篇。"
+        }
+        return "内置人民锐评 \(model.articles.count) 篇，已分析 \(model.analyzedURLs.count) 篇。每次处理当前筛选结果里未分析的前 20 篇。"
+    }
+
+    private func isAnalyzed(_ article: OpinionArticle) -> Bool {
+        composition.flags.shenlunV2
+            ? succeededV2URLs.contains(article.url)
+            : model.analyzedURLs.contains(article.url)
     }
 
     private var articleStateSummary: some View {
@@ -170,6 +276,11 @@ private struct ShenlunArticleDetailView: View {
     @ObservedObject var model: ShenlunMaterialModel
     var highlightedItem: ShenlunMaterialItem?
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var composition: AppComposition
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.appTheme) private var theme
+    @Query private var studyEvents: [StudyEventRecord]
+    @State private var readingSaved = false
 
     var body: some View {
         ScrollView {
@@ -204,13 +315,39 @@ private struct ShenlunArticleDetailView: View {
                 }
 
                 Button {
-                    Task { await model.analyze(article, settings: settings) }
+                    Task {
+                        if composition.flags.shenlunV2 {
+                            await model.analyzeV2(article, settings: settings, context: modelContext)
+                        } else {
+                            await model.analyze(article, settings: settings)
+                        }
+                    }
                 } label: {
-                    Label(model.analyzedURLs.contains(article.url) ? "已分析，跳过重复请求" : "分析本文申论用法", systemImage: "sparkles")
+                    Label(
+                        composition.flags.shenlunV2
+                            ? "分析本文申论用法（V2）"
+                            : (model.analyzedURLs.contains(article.url) ? "已分析，跳过重复请求" : "分析本文申论用法"),
+                        systemImage: "sparkles"
+                    )
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.isLoading || model.analyzedURLs.contains(article.url))
+                .disabled(
+                    model.isLoading
+                        || (!composition.flags.shenlunV2 && model.analyzedURLs.contains(article.url))
+                )
+
+                Button {
+                    saveReadingEvent()
+                } label: {
+                    Label(
+                        readingCompletedToday ? "今日阅读已记录" : "标记为今日已读",
+                        systemImage: readingCompletedToday ? "checkmark.circle.fill" : "bookmark"
+                    )
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(readingCompletedToday)
 
                 if model.isLoading {
                     HStack {
@@ -244,7 +381,7 @@ private struct ShenlunArticleDetailView: View {
             }
             .padding()
         }
-        .background(Color.platformGroupedBackground)
+        .background(theme.background)
         .navigationTitle("详情")
         .inlineNavigationTitle()
     }
@@ -260,6 +397,32 @@ private struct ShenlunArticleDetailView: View {
             attributed[range].backgroundColor = .yellow.opacity(0.45)
         }
         return Text(attributed)
+    }
+
+    private func saveReadingEvent() {
+        do {
+            let now = Date()
+            try StudyEventStore(context: modelContext).record(StudyEventRecord(
+                kind: .reading,
+                occurredAt: now,
+                module: "shenlun",
+                sourceID: article.url,
+                planTaskKey: "\(DailyPlanBuilder.dateKey(for: now, calendar: .beijingFixture))-shenlun-read",
+                attemptedCount: 1,
+                correctCount: 1,
+                outcome: "completed"
+            ))
+            readingSaved = true
+            model.errorMessage = nil
+        } catch {
+            model.errorMessage = "阅读进度保存失败：\(error.localizedDescription)"
+        }
+    }
+
+    private var readingCompletedToday: Bool {
+        if readingSaved { return true }
+        let key = "\(DailyPlanBuilder.dateKey(for: .now, calendar: .beijingFixture))-shenlun-read"
+        return studyEvents.contains { $0.planTaskKey == key && $0.sourceID == article.url }
     }
 }
 
@@ -395,4 +558,5 @@ private struct MaterialCategorySection: View {
 #Preview {
     ShenlunMaterialView()
         .environmentObject(AppSettings())
+        .environmentObject(AppComposition(flags: FeatureFlags(shenlunV2: true)))
 }

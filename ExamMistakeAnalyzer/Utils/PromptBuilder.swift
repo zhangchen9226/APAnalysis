@@ -300,6 +300,7 @@ enum PromptBuilder {
     }
 
     static func shenlunFeedbackV2User(
+        taskRequirement: String = "",
         answer: String,
         candidatePoints: [ShenlunCandidatePoint]
     ) -> String {
@@ -309,6 +310,9 @@ enum PromptBuilder {
                 .map { "- \($0.text)（依据：\($0.evidenceExcerpt)）" }
                 .joined(separator: "\n")
         return """
+        【题目要求】
+        \(taskRequirement.isEmpty ? "（未填写）" : taskRequirement)
+
         【考生作答】
         \(answer)
 

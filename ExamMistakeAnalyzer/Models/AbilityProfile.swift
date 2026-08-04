@@ -11,6 +11,27 @@ struct AbilityMetric: Equatable, Identifiable {
     var insufficientDataReason: String?
 }
 
+/// 模块计数（避免 tuple 无法合成 Equatable）。
+struct ModuleCount: Equatable, Identifiable {
+    var type: QuestionType
+    var count: Int
+    var id: String { type.rawValue }
+}
+
+/// 错因复发计数。
+struct ErrorRecurrenceCount: Equatable, Identifiable {
+    var code: ErrorCategory
+    var count: Int
+    var id: String { code.rawValue }
+}
+
+/// 历史掌握分布。
+struct HistoricalMasteryCounts: Equatable {
+    var total: Int
+    var mastered: Int
+    var needsWork: Int
+}
+
 /// 证据分离的能力画像：各指标来自各自的数据源，绝不从错题集推导整体正确率。
 struct AbilityProfile: Equatable {
     var paperAccuracy: AbilityMetric?
@@ -20,9 +41,9 @@ struct AbilityProfile: Equatable {
     var repeatedErrorRate: AbilityMetric?
 
     var supportedWeaknesses: [WeaknessRank] = []
-    var moduleCounts: [(type: QuestionType, count: Int)] = []
-    var errorRecurrence: [(code: ErrorCategory, count: Int)] = []
-    var historicalCounts: (total: Int, mastered: Int, needsWork: Int) = (0, 0, 0)
+    var moduleCounts: [ModuleCount] = []
+    var errorRecurrence: [ErrorRecurrenceCount] = []
+    var historicalCounts = HistoricalMasteryCounts(total: 0, mastered: 0, needsWork: 0)
 
     var metrics: [AbilityMetric] {
         [

@@ -3,6 +3,8 @@ import SwiftData
 
 struct ReviewView: View {
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var composition: AppComposition
+    @Environment(\.appTheme) private var theme
     @Query private var records: [QuestionRecord]
     @StateObject private var vm = ReviewViewModel()
 
@@ -21,6 +23,7 @@ struct ReviewView: View {
                 reviewScreen(record)
             }
         }
+        .background(theme.background)
         .navigationTitle("复盘训练")
         .inlineNavigationTitle()
         .toolbar {
@@ -38,12 +41,12 @@ struct ReviewView: View {
     // MARK: - 开始页
     private var startScreen: some View {
         VStack(spacing: 20) {
-            let pool = records.filter { $0.masteryEnum == .notReviewed || $0.masteryEnum == .needsWork }
+            let pool = vm.queue(from: records)
             Image(systemName: "arrow.triangle.2.circlepath.circle")
                 .font(.system(size: 64)).foregroundStyle(.orange)
             Text("待复盘 / 待强化：\(pool.count) 题")
                 .font(.headline)
-            Text("从未复盘和待强化的错题中随机抽题，重新作答后再揭晓答案与 AI 分析。")
+            Text("按到期时间与遗忘风险排序，重新作答后再揭晓答案与 AI 分析。")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).padding(.horizontal, 32)
 
@@ -58,6 +61,10 @@ struct ReviewView: View {
             .controlSize(.large)
             .padding(.horizontal, 40)
             .disabled(pool.isEmpty)
+
+            if let error = vm.errorMessage {
+                Text(error).font(.callout).foregroundStyle(.red)
+            }
 
             if pool.isEmpty {
                 Text("当前没有需要复盘的错题 🎉").font(.callout).foregroundStyle(.secondary)
@@ -126,7 +133,7 @@ struct ReviewView: View {
                 }
             }
 
-            if let v2 = record.analysisV2 {
+            if composition.analysisMode == .v2, let v2 = record.analysisV2 {
                 CardContainer {
                     VStack(alignment: .leading, spacing: 12) {
                         Label("AI 分析", systemImage: "sparkles")
@@ -155,6 +162,11 @@ struct ReviewView: View {
                     outcomeButton("仍然不会", .stillConfused, .red, record)
                     outcomeButton("有点理解", .partial, .orange, record)
                     outcomeButton("已掌握", .mastered, .green, record)
+                }
+                if let error = vm.errorMessage {
+                    Text(error)
+                        .font(.callout)
+                        .foregroundStyle(.red)
                 }
             }
         }

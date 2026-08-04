@@ -124,3 +124,15 @@ extension View {
         #endif
     }
 }
+
+// MARK: - 固定时区日历（生产与测试共用，避免系统时区导致复习间隔漂移）
+
+extension Calendar {
+    /// 北京时区公历。调度、今日计划、官方内容过期判断统一使用。
+    static var beijingFixture: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        calendar.locale = Locale(identifier: "zh_CN")
+        return calendar
+    }
+}

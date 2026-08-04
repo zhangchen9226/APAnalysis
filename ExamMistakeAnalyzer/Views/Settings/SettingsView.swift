@@ -4,6 +4,8 @@ import SwiftData
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var composition: AppComposition
+    @Environment(\.appTheme) private var theme
     @StateObject private var vm = SettingsViewModel()
 
     @State private var showAPIKey = false
@@ -12,6 +14,7 @@ struct SettingsView: View {
     @State private var showImporter = false
     @State private var showClearConfirm = false
     @State private var showAbout = false
+    @State private var editableFlags = FeatureFlags.load()
 
     private var storage: StorageService { StorageService(context: modelContext) }
     private var exporter: ExportImportService { ExportImportService(storage: storage) }
@@ -25,9 +28,14 @@ struct SettingsView: View {
             apiSection
             sourceTraceSection
             sourceTraceServiceSection
+            #if DEBUG
+            featureFlagsSection
+            #endif
             dataSection
             aboutSection
         }
+        .scrollContentBackground(.hidden)
+        .background(theme.background)
         .navigationTitle("设置")
             #if os(iOS)
             .sheet(isPresented: $vm.showShareSheet) {
@@ -52,7 +60,7 @@ struct SettingsView: View {
                 exportOnMac()
             }
             #endif
-            .confirmationDialog("确定清空全部本地错题数据？此操作不可恢复。",
+            .confirmationDialog("确定清空全部本地学习数据？错题、申论、学习事件、套卷、进度和本地图片都会删除，此操作不可恢复。",
                                 isPresented: $showClearConfirm, titleVisibility: .visible) {
                 Button("清空全部", role: .destructive) { vm.clearAll(using: storage) }
             }
@@ -73,7 +81,7 @@ struct SettingsView: View {
     private var themeSection: some View {
         Section {
             Picker("外观", selection: $settings.themePreference) {
-                ForEach(AppThemePreference.allCases) { preference in
+                ForEach(availableThemePreferences) { preference in
                     Text(preference.title).tag(preference)
                 }
             }
@@ -84,9 +92,47 @@ struct SettingsView: View {
         } header: {
             Text("外观")
         } footer: {
-            Text("新装默认明亮；柔和暗色不使用纯黑背景与纯白长文正文。")
+            Text(composition.flags.softTheme
+                 ? "新装默认明亮；柔和暗色不使用纯黑背景与纯白长文正文。"
+                 : "柔和主题开关已关闭：仅提供明亮与跟随系统。")
         }
     }
+
+    private var availableThemePreferences: [AppThemePreference] {
+        if composition.flags.softTheme {
+            return AppThemePreference.allCases
+        }
+        return [.light, .system]
+    }
+
+    #if DEBUG
+    private var featureFlagsSection: some View {
+        Section {
+            Toggle("分析 V2", isOn: $editableFlags.analysisV2)
+            Toggle("录题向导 V2", isOn: $editableFlags.captureFlowV2)
+            Toggle("柔和主题", isOn: $editableFlags.softTheme)
+            Toggle("溯源 V2", isOn: $editableFlags.sourceTraceV2)
+            Toggle("溯源影子模式", isOn: $editableFlags.sourceTraceShadowMode)
+            Toggle("申论 V2", isOn: $editableFlags.shenlunV2)
+            Toggle("学习闭环 V2", isOn: $editableFlags.learningLoopV2)
+            Toggle("政治理论内容包（实验）", isOn: $editableFlags.politicalTheory)
+            Toggle("职位匹配（实验）", isOn: $editableFlags.positionMatching)
+            Toggle("考试日历（实验）", isOn: $editableFlags.examCalendar)
+            Toggle("面试练习（实验）", isOn: $editableFlags.interviewPractice)
+            Button("保存开关（下次冷启动生效）") {
+                editableFlags.save()
+            }
+            Button("恢复生产默认", role: .destructive) {
+                FeatureFlags.resetOverrides()
+                editableFlags = FeatureFlags()
+            }
+        } header: {
+            Text("功能开关（调试）")
+        } footer: {
+            Text("生产默认：分析/录题/溯源/申论/学习闭环及实验入口关闭；柔和主题与溯源影子开启。开关变更需重启 App 后由组合根重新装载。")
+        }
+    }
+    #endif
 
     private var sourceTraceSection: some View {
         Section {
@@ -219,7 +265,7 @@ struct SettingsView: View {
                 vm.exportData(using: exporter)
                 #endif
             } label: {
-                Label("导出错题为 JSON", systemImage: "square.and.arrow.up")
+                Label("导出全部学习数据", systemImage: "square.and.arrow.up")
             }
             Button {
                 #if os(macOS)
@@ -228,7 +274,7 @@ struct SettingsView: View {
                 showImporter = true
                 #endif
             } label: {
-                Label("从 JSON 导入", systemImage: "square.and.arrow.down")
+                Label("从备份导入", systemImage: "square.and.arrow.down")
             }
             Button(role: .destructive) {
                 showClearConfirm = true
@@ -242,7 +288,7 @@ struct SettingsView: View {
     /// macOS 上用 NSSavePanel 直接落盘，不走分享面板
     private func exportOnMac() {
         do {
-            let tempURL = try exporter.exportToFile()
+            let tempURL = try exporter.exportBackupV2ToFile()
             let suggested = tempURL.lastPathComponent
             guard let dest = MacFilePanels.saveFile(suggestedName: suggested, contentType: .json) else { return }
             try? FileManager.default.removeItem(at: dest)
@@ -299,5 +345,6 @@ struct AboutView: View {
 #Preview {
     SettingsView()
         .environmentObject(AppSettings())
+        .environmentObject(AppComposition(flags: FeatureFlags()))
         .modelContainer(for: QuestionRecord.self, inMemory: true)
 }

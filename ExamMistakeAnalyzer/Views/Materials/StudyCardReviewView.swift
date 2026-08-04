@@ -6,6 +6,7 @@ struct StudyCardReviewView: View {
     let cards: [StudyCard]
     @Environment(\.modelContext) private var modelContext
     @StateObject private var vm = StudyCardReviewViewModel()
+    @State private var saveError: String?
 
     private var eventStore: StudyEventStore { StudyEventStore(context: modelContext) }
 
@@ -71,7 +72,12 @@ struct StudyCardReviewView: View {
                         HStack(spacing: 8) {
                             ForEach(StudyCardReviewConfidence.allCases, id: \.rawValue) { confidence in
                                 Button {
-                                    try? vm.respond(confidence: confidence, eventStore: eventStore)
+                                    do {
+                                        try vm.respond(confidence: confidence, eventStore: eventStore)
+                                        saveError = nil
+                                    } catch {
+                                        saveError = "复习进度保存失败：\(error.localizedDescription)"
+                                    }
                                 } label: {
                                     Text("\(confidence.rawValue)")
                                         .frame(maxWidth: .infinity)
@@ -83,6 +89,9 @@ struct StudyCardReviewView: View {
                         Text("1=忘记 2=模糊 3=想起 4=牢固 5=掌握")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
+                        if let saveError {
+                            Text(saveError).font(.caption).foregroundStyle(.red)
+                        }
                     }
                 }
             }

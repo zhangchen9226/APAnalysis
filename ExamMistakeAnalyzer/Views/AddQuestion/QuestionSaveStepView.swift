@@ -5,6 +5,7 @@ import SwiftData
 struct QuestionSaveStepView: View {
     @ObservedObject var vm: AddQuestionViewModel
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var settings: AppSettings
     @State private var analyzeAfterSave = false
     @State private var isSaving = false
@@ -46,14 +47,18 @@ struct QuestionSaveStepView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(.green)
                 .controlSize(.large)
-                .disabled(isSaving || vm.prepareSave().validRecords.isEmpty)
+                .disabled(isSaving || vm.savedResult != nil || vm.prepareSave().validRecords.isEmpty)
                 .accessibilityIdentifier("capture.saveValid")
 
                 if let result = vm.savedResult {
-                    Text("已保存 \(result.savedCount) 题")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(.green)
-                        .accessibilityIdentifier("capture.savedConfirmation")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("已保存 \(result.savedCount) 题")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(.green)
+                            .accessibilityIdentifier("capture.savedConfirmation")
+                        Button("完成") { dismiss() }
+                            .buttonStyle(.bordered)
+                    }
                 }
 
                 if let error = vm.errorMessage {

@@ -3,7 +3,10 @@ import SwiftData
 
 struct WeaknessDrillView: View {
     @Query private var records: [QuestionRecord]
+    @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var composition: AppComposition
+    @Environment(\.appTheme) private var theme
     @StateObject private var vm = WeaknessDrillViewModel()
 
     var body: some View {
@@ -34,7 +37,7 @@ struct WeaknessDrillView: View {
             }
             .padding()
         }
-        .background(Color.platformGroupedBackground)
+        .background(theme.background)
         .navigationTitle("薄弱专项训练")
         .inlineNavigationTitle()
     }
@@ -53,7 +56,13 @@ struct WeaknessDrillView: View {
 
     private var generateButton: some View {
         Button {
-            Task { await vm.generateV2(records: records, settings: settings) }
+            Task {
+                if composition.analysisMode == .v2 {
+                    await vm.generateV2(records: records, settings: settings)
+                } else {
+                    await vm.generate(records: records, settings: settings)
+                }
+            }
         } label: {
             Label("生成针对性练习题", systemImage: "sparkles")
                 .frame(maxWidth: .infinity)
@@ -72,7 +81,13 @@ struct WeaknessDrillView: View {
                         .font(.headline).foregroundStyle(.teal)
                     Spacer()
                     Button {
-                        Task { await vm.generateV2(records: records, settings: settings) }
+                        Task {
+                            if composition.analysisMode == .v2 {
+                                await vm.generateV2(records: records, settings: settings)
+                            } else {
+                                await vm.generate(records: records, settings: settings)
+                            }
+                        }
                     } label: {
                         Label("换一批", systemImage: "arrow.triangle.2.circlepath")
                             .font(.caption)
@@ -95,7 +110,13 @@ struct WeaknessDrillView: View {
                     .foregroundStyle(.teal)
                 Spacer()
                 Button {
-                    Task { await vm.generateV2(records: records, settings: settings) }
+                    Task {
+                        if composition.analysisMode == .v2 {
+                            await vm.generateV2(records: records, settings: settings)
+                        } else {
+                            await vm.generate(records: records, settings: settings)
+                        }
+                    }
                 } label: {
                     Label("换一批", systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption)
@@ -105,9 +126,17 @@ struct WeaknessDrillView: View {
             ForEach(vm.questions.indices, id: \.self) { index in
                 questionCard(index)
             }
-            if vm.questions.allSatisfy({ vm.submittedIDs.contains($0.id) }) {
+            if vm.sessionResult == nil,
+               !vm.questions.isEmpty,
+               vm.questions.allSatisfy({ vm.submittedIDs.contains($0.id) }) {
                 Button {
-                    vm.finishSession()
+                    do {
+                        try vm.recordFinishedSession(
+                            eventStore: StudyEventStore(context: modelContext)
+                        )
+                    } catch {
+                        vm.errorMessage = "训练结果保存失败：\(error.localizedDescription)"
+                    }
                 } label: {
                     Text("完成训练")
                         .frame(maxWidth: .infinity)
@@ -164,10 +193,10 @@ struct WeaknessDrillView: View {
                         Text("正确答案：\(answer)")
                             .font(.callout.weight(.semibold))
                         Spacer()
-                        Text(vm.selection(for: index) == answer ? "回答正确" : "回答错误")
+                        Text(vm.isCorrect(question: index) ? "回答正确" : "回答错误")
                             .font(.callout.weight(.medium))
                             .foregroundStyle(
-                                vm.selection(for: index) == answer ? Color.green : Color.red
+                                vm.isCorrect(question: index) ? Color.green : Color.red
                             )
                     }
                     Text(question.explanation)

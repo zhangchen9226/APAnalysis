@@ -2,12 +2,13 @@ import SwiftUI
 import SwiftData
 import PhotosUI
 
-/// 三步录题向导：导入 → 校对 → 保存。宽屏（iPad/macOS）改为左列表 + 右编辑器。
+/// 录题入口：`captureFlowV2` 开启时用三步向导；关闭时用单页批量流（遗留布局）。
 struct AddQuestionView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var composition: AppComposition
 
     @StateObject private var vm = AddQuestionViewModel()
     @State private var photoItems: [PhotosPickerItem] = []
@@ -15,33 +16,95 @@ struct AddQuestionView: View {
     @State private var cameraImage: PlatformImage?
     @State private var didLoadFixture = false
     @State private var draftSelection: Int?
+    @State private var didConfigure = false
 
     private var storage: StorageService { StorageService(context: modelContext) }
+    private var useWizard: Bool { composition.capturePresentation == .wizard }
 
     var body: some View {
         #if os(macOS)
         content
             .frame(minWidth: 720, idealWidth: 860, minHeight: 700, idealHeight: 820)
-            .onAppear(perform: loadUITestFixtureIfNeeded)
+            .onAppear(perform: bootstrap)
         #else
         NavigationStack {
             content
         }
-        .onAppear(perform: loadUITestFixtureIfNeeded)
+        .onAppear(perform: bootstrap)
+        .sheet(isPresented: $showCamera) {
+            CameraPicker(image: $cameraImage)
+                .ignoresSafeArea()
+        }
+        .onChange(of: cameraImage) { _, image in
+            guard let image else { return }
+            appendImages([image])
+            cameraImage = nil
+        }
+        .onChange(of: photoItems) { _, items in
+            Task { await loadPhotos(items) }
+        }
         #endif
+    }
+
+    private func bootstrap() {
+        if !didConfigure {
+            didConfigure = true
+            vm.configure(from: composition)
+        }
+        loadUITestFixtureIfNeeded()
     }
 
     @ViewBuilder
     private var content: some View {
-        #if os(macOS)
-        splitContent
-        #else
-        if horizontalSizeClass == .regular {
+        if useWizard {
+            #if os(macOS)
             splitContent
+            #else
+            if horizontalSizeClass == .regular {
+                splitContent
+            } else {
+                wizardContent
+            }
+            #endif
         } else {
-            wizardContent
+            legacyBatchContent
         }
-        #endif
+    }
+
+    // MARK: - 遗留单页批量流（captureFlowV2 = false）
+
+    private var legacyBatchContent: some View {
+        VStack(spacing: 0) {
+            QuestionImportStepView(
+                vm: vm,
+                photoItems: $photoItems,
+                onCamera: { showCamera = true },
+                onPickFiles: pickFiles,
+                onPaste: pasteImages
+            )
+            .frame(maxHeight: 220)
+            Divider()
+            if let selected = draftSelection, vm.drafts.indices.contains(selected) {
+                QuestionVerificationStepView(vm: vm, index: selected)
+            } else if !vm.drafts.isEmpty {
+                QuestionVerificationStepView(vm: vm, index: 0)
+                    .onAppear { draftSelection = 0 }
+            } else {
+                ContentUnavailableView("添加图片", systemImage: "photo.on.rectangle.angled", description: Text("选择或粘贴题目截图后开始识别"))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            Divider()
+            QuestionSaveStepView(vm: vm, compact: true)
+                .padding()
+        }
+        .navigationTitle("批量添加错题")
+        .inlineNavigationTitle()
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("取消") { dismiss() }
+            }
+        }
+        .accessibilityIdentifier("capture.legacyBatch")
     }
 
     // MARK: - 窄屏三步向导（全屏，无嵌套 ScrollView + Form）
@@ -166,6 +229,18 @@ struct AddQuestionView: View {
         }
         appendImages(images)
         #endif
+    }
+
+    private func loadPhotos(_ items: [PhotosPickerItem]) async {
+        var images: [PlatformImage] = []
+        for item in items {
+            if let data = try? await item.loadTransferable(type: Data.self),
+               let image = PlatformImageBridge.image(from: data) {
+                images.append(image)
+            }
+        }
+        appendImages(images)
+        photoItems = []
     }
 
     // MARK: - UI 测试夹具

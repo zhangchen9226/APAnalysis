@@ -4,8 +4,11 @@ import SwiftUI
 struct PoliticalTheoryTopicView: View {
     let item: PoliticalTheoryItem
     @ObservedObject var vm: PoliticalTheoryViewModel
-    @State private var selectedAnswer: Int?
-    @State private var hasSubmitted = false
+    @Environment(\.modelContext) private var modelContext
+    @State private var selectedAnswers: [String: Int] = [:]
+    @State private var submittedIDs: Set<String> = []
+    @State private var correctIDs: Set<String> = []
+    @State private var saveError: String?
 
     var body: some View {
         ScrollView {
@@ -39,6 +42,11 @@ struct PoliticalTheoryTopicView: View {
                     Label("已完成", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
                 }
+                if let saveError {
+                    Text(saveError)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
             }
             .padding()
         }
@@ -51,21 +59,22 @@ struct PoliticalTheoryTopicView: View {
                 Text(question.stem).font(.callout.weight(.medium))
                 ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
                     Button {
-                        selectedAnswer = index
-                        hasSubmitted = false
+                        selectedAnswers[question.id] = index
+                        submittedIDs.remove(question.id)
+                        correctIDs.remove(question.id)
                     } label: {
                         HStack {
                             Text("\(["A", "B", "C", "D"][safe: index] ?? "?")、\(option)")
                             Spacer()
-                            if hasSubmitted, index == question.correctIndex {
+                            if submittedIDs.contains(question.id), index == question.correctIndex {
                                 Image(systemName: "checkmark.circle.fill")
-                            } else if hasSubmitted, index == selectedAnswer {
+                            } else if submittedIDs.contains(question.id), index == selectedAnswers[question.id] {
                                 Image(systemName: "xmark.circle.fill")
                             }
                         }
                         .padding(10)
                         .background(
-                            selectedAnswer == index
+                            selectedAnswers[question.id] == index
                                 ? Color.blue.opacity(0.15)
                                 : Color.platformTertiaryFill
                         )
@@ -73,21 +82,33 @@ struct PoliticalTheoryTopicView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if hasSubmitted {
+                if submittedIDs.contains(question.id) {
                     Text(question.explanation)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
                     Button {
-                        hasSubmitted = true
-                        if selectedAnswer == question.correctIndex {
-                            vm.markCompleted(itemID: item.id)
+                        submittedIDs.insert(question.id)
+                        if selectedAnswers[question.id] == question.correctIndex {
+                            correctIDs.insert(question.id)
+                        }
+                        let questionIDs = Set(vm.questions(for: item.id).map(\.id))
+                        if !questionIDs.isEmpty, correctIDs.isSuperset(of: questionIDs) {
+                            do {
+                                try vm.markCompleted(
+                                    itemID: item.id,
+                                    eventStore: StudyEventStore(context: modelContext)
+                                )
+                                saveError = nil
+                            } catch {
+                                saveError = "完成进度保存失败：\(error.localizedDescription)"
+                            }
                         }
                     } label: {
                         Text("提交答案").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(selectedAnswer == nil)
+                    .disabled(selectedAnswers[question.id] == nil)
                 }
             }
         }

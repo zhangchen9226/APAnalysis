@@ -73,12 +73,15 @@ final class QuestionDraft: ObservableObject, Identifiable {
         }
     }
 
-    func buildRecord() -> QuestionRecord {
+    func buildRecord(persistImage: Bool = true) -> QuestionRecord {
         var fileName: String?
-        if let image, let data = PlatformImageBridge.jpegData(image, compressionQuality: 0.7) {
+        if persistImage,
+           let image,
+           let data = PlatformImageBridge.jpegData(image, compressionQuality: 0.7) {
             fileName = ImageFileStorage.shared.save(data: data)
         }
         let record = QuestionRecord(
+            id: id,
             imageFileName: fileName,
             ocrRawText: ocrRawText,
             questionStem: questionStem.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -119,6 +122,10 @@ final class AddQuestionViewModel: ObservableObject {
     @Published var analysisProgress = 0
     @Published var errorMessage: String?
 
+    /// 由组合根注入；默认 legacy，与生产开关一致。
+    var analysisMode: AppComposition.AnalysisMode = .legacy
+    var featureFlags = FeatureFlags()
+
     private let recognizeText: RecognizeText
     private let structureQuestion: StructureQuestion
     private let analyzeQuestion: AnalyzeQuestion
@@ -146,13 +153,23 @@ final class AddQuestionViewModel: ObservableObject {
         },
         analyzeQuestion: @escaping AnalyzeQuestion = { record, settings in
             try await settings.makeDeepSeekService().analyzeQuestion(record: record)
-        }
+        },
+        analysisMode: AppComposition.AnalysisMode = .legacy,
+        featureFlags: FeatureFlags = FeatureFlags()
     ) {
         self.recognizeText = recognizeText
         self.structureQuestion = structureQuestion
         self.hasSearchConfiguration = hasSearchConfiguration
         self.traceSource = traceSource
         self.analyzeQuestion = analyzeQuestion
+        self.analysisMode = analysisMode
+        self.featureFlags = featureFlags
+    }
+
+    /// 从组合根同步分析/溯源模式。
+    func configure(from composition: AppComposition) {
+        analysisMode = composition.analysisMode
+        featureFlags = composition.flags
     }
 
     func addImages(_ images: [PlatformImage]) {
@@ -215,55 +232,24 @@ final class AddQuestionViewModel: ObservableObject {
             draft.optionE = result.optionE ?? ""
             draft.questionSubtype = result.questionSubtype
             draft.recognitionState = .recognized
-            // 溯源独立入队，不阻塞下一张草稿；保存也绝不等待溯源
-            Task { await self.traceIfNeeded(draft: draft, settings: settings) }
+            // 最终溯源绑定已保存记录 ID；草稿阶段不再启动可能丢结果的临时网络任务。
+            markTraceApplicability(draft: draft)
         } catch {
             draft.recognitionState = .failed(error.localizedDescription)
         }
     }
 
-    private func traceIfNeeded(draft: QuestionDraft, settings: AppSettings) async {
+    private func markTraceApplicability(draft: QuestionDraft) {
         let options = [draft.optionA, draft.optionB, draft.optionC, draft.optionD, draft.optionE]
-        guard draft.questionType == .yuyan,
-              SourceTraceEngine.isCloze(
-            stem: draft.questionStem,
-            options: options,
-            aiSubtype: draft.questionSubtype
-        ) else {
-            draft.sourceTraceResult = SourceTraceResult(status: .notApplicable, checkedAt: .now)
-            return
-        }
-        guard hasSearchConfiguration(settings) else {
-            draft.sourceTraceResult = SourceTraceResult(
-                status: .missingConfiguration,
-                evidence: "尚未配置百度千帆搜索 API Key。",
-                checkedAt: .now
+        let isApplicable = draft.questionType == .yuyan
+            && SourceTraceEngine.isCloze(
+                stem: draft.questionStem,
+                options: options,
+                aiSubtype: draft.questionSubtype
             )
-            return
-        }
-
-        draft.sourceTraceResult = SourceTraceResult(status: .tracing)
-        do {
-            draft.sourceTraceResult = try await traceSource(
-                draft.questionStem,
-                options,
-                draft.questionSubtype,
-                settings
-            )
-        } catch SourceTracingError.assessmentFailed(let candidates) {
-            draft.sourceTraceResult = SourceTraceResult(
-                status: .unconfirmed,
-                evidence: "已找到候选网页，但 AI 核验失败；可在详情页查看候选或稍后重试。",
-                candidates: candidates,
-                checkedAt: .now
-            )
-        } catch {
-            draft.sourceTraceResult = SourceTraceResult(
-                status: .failed,
-                evidence: "溯源请求失败，可在题目详情页重试。",
-                checkedAt: .now
-            )
-        }
+        draft.sourceTraceResult = SourceTraceResult(
+            status: isApplicable ? .pending : .notApplicable
+        )
     }
 
     func makeRecordsForSaving() -> [QuestionRecord]? {
@@ -280,12 +266,12 @@ final class AddQuestionViewModel: ObservableObject {
     // MARK: - 三步录题状态机
 
     /// 只把有效题放入保存清单；无效/待处理草稿不阻塞其余题。
-    func prepareSave() -> SavePreparation {
+    func prepareSave(persistImages: Bool = false) -> SavePreparation {
         var result = SavePreparation()
         for (index, draft) in drafts.enumerated() {
             switch draft.validity {
             case .valid:
-                result.validRecords.append(draft.buildRecord())
+                result.validRecords.append(draft.buildRecord(persistImage: persistImages))
             case .needsReview(let reason):
                 result.needsReviewIndexes.append(index)
             case .invalid(let reason):
@@ -303,7 +289,7 @@ final class AddQuestionViewModel: ObservableObject {
     ) async throws -> CaptureSaveResult {
         isSaving = true
         defer { isSaving = false }
-        let preparation = prepareSave()
+        let preparation = prepareSave(persistImages: true)
         let records = preparation.validRecords
         let createdFiles = records.compactMap(\.imageFileName)
 
@@ -319,12 +305,22 @@ final class AddQuestionViewModel: ObservableObject {
             }
         }
 
-        if analyzeAfterSave, let storage, let settings {
-            for record in records {
-                record.analysisJobState = .queued
+        if analyzeAfterSave, let storage, let settings, settings.hasAPIKey {
+            switch analysisMode {
+            case .v2:
+                for record in records {
+                    record.analysisJobState = .queued
+                }
+                storage.save()
+                enqueueAnalysis(records: records, settings: settings, storage: storage)
+            case .legacy:
+                _ = await analyze(records: records, settings: settings, storage: storage)
             }
-            storage.save()
-            enqueueAnalysis(records: records, settings: settings, storage: storage)
+        }
+
+
+        if let storage, let settings {
+            enqueueSourceTracing(records: records, settings: settings, storage: storage)
         }
 
         var result = CaptureSaveResult()
@@ -390,6 +386,79 @@ final class AddQuestionViewModel: ObservableObject {
 
     private var jobQueue: AnalysisJobQueue?
 
+    private func enqueueSourceTracing(
+        records: [QuestionRecord],
+        settings: AppSettings,
+        storage: StorageService
+    ) {
+        for record in records where SourceTraceEngine.isCloze(
+            stem: record.questionStem,
+            options: record.options.map(\.text),
+            aiSubtype: record.typeEnum == .yuyan ? .cloze : nil
+        ) {
+            Task {
+                if featureFlags.sourceTraceV2 && !featureFlags.sourceTraceShadowMode {
+                    guard let gateway = settings.makeSourceTraceGateway() else { return }
+                    let coordinator = SourceTraceCoordinator(
+                        traceRunner: { try await gateway.trace($0) },
+                        featureFlags: featureFlags,
+                        telemetry: { SourceTraceTelemetryStore.shared.record($0) }
+                    )
+                    _ = await coordinator.trace(record: record)
+                    storage.save()
+                    return
+                }
+
+                guard hasSearchConfiguration(settings) else {
+                    record.applySourceTrace(SourceTraceResult(
+                        status: .missingConfiguration,
+                        evidence: "尚未配置百度搜索服务。",
+                        checkedAt: .now
+                    ))
+                    storage.save()
+                    if featureFlags.sourceTraceShadowMode,
+                       let gateway = settings.makeSourceTraceGateway() {
+                        let coordinator = SourceTraceCoordinator(
+                            traceRunner: { try await gateway.trace($0) },
+                            featureFlags: featureFlags,
+                            telemetry: { SourceTraceTelemetryStore.shared.record($0) }
+                        )
+                        await coordinator.runShadow(on: record)
+                    }
+                    return
+                }
+
+                do {
+                    let result = try await traceSource(
+                        record.questionStem,
+                        record.options.map(\.text),
+                        record.typeEnum == .yuyan ? .cloze : nil,
+                        settings
+                    )
+                    record.applySourceTrace(result)
+                    storage.save()
+                } catch {
+                    record.applySourceTrace(SourceTraceResult(
+                        status: .failed,
+                        evidence: error.localizedDescription,
+                        checkedAt: .now
+                    ))
+                    storage.save()
+                }
+
+                if featureFlags.sourceTraceShadowMode,
+                   let gateway = settings.makeSourceTraceGateway() {
+                    let coordinator = SourceTraceCoordinator(
+                        traceRunner: { try await gateway.trace($0) },
+                        featureFlags: featureFlags,
+                        telemetry: { SourceTraceTelemetryStore.shared.record($0) }
+                    )
+                    await coordinator.runShadow(on: record)
+                }
+            }
+        }
+    }
+
     func enqueueAnalysis(records: [QuestionRecord], settings: AppSettings, storage: StorageService) {
         let queue = AnalysisJobQueue(maxConcurrentJobs: 3, worker: makeAnalysisWorker(settings: settings, storage: storage))
         jobQueue = queue
@@ -418,7 +487,41 @@ final class AddQuestionViewModel: ObservableObject {
     }
 
     private func makeAnalysisWorker(settings: AppSettings, storage: StorageService) -> @Sendable (UUID) async -> Void {
-        { recordID in
+        let mode = analysisMode
+        return { recordID in
+            if mode == .legacy {
+                do {
+                    let recordOpt = await MainActor.run { () -> QuestionRecord? in
+                        guard let record = storage.record(id: recordID) else { return nil }
+                        record.analysisJobState = .running
+                        storage.save()
+                        return record
+                    }
+                    guard let record = recordOpt else { return }
+                    if Task.isCancelled {
+                        await MainActor.run {
+                            record.analysisJobState = .cancelled
+                            storage.save()
+                        }
+                        return
+                    }
+                    let (result, raw) = try await settings.makeDeepSeekService().analyzeQuestion(record: record)
+                    await MainActor.run {
+                        record.apply(result, rawText: raw)
+                        record.analysisJobState = .succeeded
+                        storage.save()
+                    }
+                } catch {
+                    await MainActor.run {
+                        if let record = storage.record(id: recordID) {
+                            record.analysisJobState = .failed
+                            storage.save()
+                        }
+                    }
+                }
+                return
+            }
+
             let input: AnalysisInput? = await MainActor.run {
                 guard let record = storage.record(id: recordID) else { return nil }
                 record.analysisJobState = .running
@@ -478,10 +581,26 @@ final class AddQuestionViewModel: ObservableObject {
 
         for record in records {
             do {
-                let (result, raw) = try await analyzeQuestion(record, settings)
-                record.apply(result, rawText: raw)
+                switch analysisMode {
+                case .v2:
+                    let service = AnalysisService(client: settings.makeDeepSeekService())
+                    let outcome = try await service.analyze(input: QuestionDetailViewModel.makeInput(from: record))
+                    switch outcome {
+                    case .valid(let analysis, let metadata):
+                        record.applyAnalysisV2(analysis, metadata: metadata)
+                        summary.successCount += 1
+                    case .degraded:
+                        record.applyAnalysisOutcome(outcome)
+                        summary.failureCount += 1
+                    case .cancelled:
+                        summary.failureCount += 1
+                    }
+                case .legacy:
+                    let (result, raw) = try await analyzeQuestion(record, settings)
+                    record.apply(result, rawText: raw)
+                    summary.successCount += 1
+                }
                 storage.save()
-                summary.successCount += 1
             } catch {
                 summary.failureCount += 1
             }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 复盘自评结果。
-enum AdaptiveReviewOutcome: String, Equatable {
+enum AdaptiveReviewOutcome: String, Equatable, Codable, CaseIterable {
     case stillConfused
     case partial
     case mastered

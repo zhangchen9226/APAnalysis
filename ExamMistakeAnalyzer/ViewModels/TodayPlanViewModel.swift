@@ -50,7 +50,7 @@ final class TodayPlanViewModel: ObservableObject {
         plan = builder.build(
             date: date,
             availableMinutes: availableMinutes,
-            dueReviews: dueCount > 0 ? (dueCount >= 20 ? .many : .ten) : .none,
+            dueReviews: dueCount > 0 ? .count(dueCount) : .none,
             weakness: weakness,
             political: politicalAvailable ? .available : .unavailable,
             shenlun: shenlunAvailable ? .available : .unavailable

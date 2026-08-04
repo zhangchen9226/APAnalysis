@@ -1,12 +1,15 @@
 import Foundation
 
-enum ShenlunRejectionReason: Equatable {
+enum ShenlunRejectionReason: Hashable {
     case inventedExcerpt
     case invalidURL
     case overLimit
     case unknownSchema
     case duplicateWithinArticle
     case overlongText
+    case missingRequiredField
+    case invalidPriority
+    case unknownTheme
 }
 
 struct ShenlunArticleAnalysisOutcome: Equatable {
@@ -57,10 +60,32 @@ final class ShenlunAnalysisPipeline {
 
         let urlMatches = payload.articleURL == article.url
         let cappedItems = Array(payload.items.prefix(9))
+        if payload.items.count > 9 {
+            rejectedCounts[.overLimit, default: 0] += payload.items.count - 9
+        }
+        let paragraphs = article.paragraphs.isEmpty
+            ? context.sections.sorted { $0.originalIndex < $1.originalIndex }.map(\.text)
+            : article.paragraphs
+        let validThemeIDs = Set(payload.themes.map(\.id))
 
         for item in cappedItems {
             if !urlMatches {
                 rejectedCounts[.invalidURL, default: 0] += 1
+                continue
+            }
+            if item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || item.sourceExcerpt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || item.semanticKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                rejectedCounts[.missingRequiredField, default: 0] += 1
+                continue
+            }
+            if !(1...3).contains(item.priority) {
+                rejectedCounts[.invalidPriority, default: 0] += 1
+                continue
+            }
+            if !item.themeIDs.allSatisfy(validThemeIDs.contains) {
+                rejectedCounts[.unknownTheme, default: 0] += 1
                 continue
             }
             let normalizedExcerpt = AnalysisNormalizer.normalized(item.sourceExcerpt)
@@ -71,7 +96,7 @@ final class ShenlunAnalysisPipeline {
             let located = ShenlunQuoteLocator.locate(
                 excerpt: item.sourceExcerpt,
                 hintedParagraphIndex: item.paragraphIndex,
-                in: article.paragraphs
+                in: paragraphs
             )
             guard located != nil else {
                 rejectedCounts[.inventedExcerpt, default: 0] += 1
@@ -104,11 +129,13 @@ final class ShenlunAnalysisPipeline {
             items: accepted
         )
         let isEmptyInput = payload.items.isEmpty
-        let isFullySuccessful = !isEmptyInput
+        let isFullySuccessful = payload.items.count >= 3
+            && payload.items.count <= 9
+            && !isEmptyInput
             && accepted.count == cappedItems.count
             && rejectedCounts.isEmpty
         return ShenlunArticleAnalysisOutcome(
-            payload: acceptedPayload,
+            payload: accepted.isEmpty ? nil : acceptedPayload,
             acceptedCount: accepted.count,
             rejectedCounts: rejectedCounts,
             isFullySuccessful: isFullySuccessful,

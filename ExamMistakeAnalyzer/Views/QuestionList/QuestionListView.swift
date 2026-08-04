@@ -4,6 +4,7 @@ import SwiftData
 struct QuestionListView: View {
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var navigation: AppNavigationState
+    @Environment(\.appTheme) private var theme
     @Query(sort: \QuestionRecord.createdAt, order: .reverse) private var records: [QuestionRecord]
 
     @StateObject private var vm = QuestionListViewModel()
@@ -37,8 +38,10 @@ struct QuestionListView: View {
                     }
                 }
                 .platformGroupedListStyle()
+                .scrollContentBackground(.hidden)
             }
         }
+        .background(theme.background)
         .navigationTitle("错题列表")
         .searchable(text: $vm.searchText, prompt: "搜索题干或标签")
         .toolbar {

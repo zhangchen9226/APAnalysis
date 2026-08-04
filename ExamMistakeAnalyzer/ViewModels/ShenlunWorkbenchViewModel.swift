@@ -5,8 +5,12 @@ import Foundation
 final class ShenlunWorkbenchViewModel: ObservableObject {
     typealias GenerateFeedback = (String, [ShenlunCandidatePoint]) async throws -> ShenlunFeedbackV2
 
-    @Published var taskRequirement = ""
-    @Published var answerDraft = ""
+    @Published var taskRequirement = "" {
+        didSet { invalidateSubmissionIfNeeded() }
+    }
+    @Published var answerDraft = "" {
+        didSet { invalidateSubmissionIfNeeded() }
+    }
     @Published var isSubmitted = false
     @Published var annotations: [ShenlunMaterialAnnotation] = []
     @Published var candidatePoints: [ShenlunCandidatePoint] = []
@@ -14,6 +18,7 @@ final class ShenlunWorkbenchViewModel: ObservableObject {
     @Published var feedback: ShenlunFeedbackV2?
     @Published var isGeneratingFeedback = false
     @Published var errorMessage: String?
+    private var isRestoring = false
 
     var canRequestFeedback: Bool {
         isSubmitted
@@ -28,10 +33,22 @@ final class ShenlunWorkbenchViewModel: ObservableObject {
 
     func addAnnotation(_ annotation: ShenlunMaterialAnnotation) {
         annotations.append(annotation)
+        invalidateSubmissionIfNeeded()
     }
 
     func addCandidatePoint(_ point: ShenlunCandidatePoint) {
+        guard !candidatePoints.contains(where: { $0.text == point.text }) else { return }
         candidatePoints.append(point)
+        invalidateSubmissionIfNeeded()
+    }
+
+    func toggleCandidatePoint(_ point: ShenlunCandidatePoint) {
+        if let index = candidatePoints.firstIndex(where: { $0.text == point.text }) {
+            candidatePoints.remove(at: index)
+        } else {
+            candidatePoints.append(point)
+        }
+        invalidateSubmissionIfNeeded()
     }
 
     func requestFeedback(using generate: GenerateFeedback) async {
@@ -53,6 +70,30 @@ final class ShenlunWorkbenchViewModel: ObservableObject {
         appendVersion()
     }
 
+    func restore(from record: ShenlunPracticeRecord) {
+        isRestoring = true
+        defer { isRestoring = false }
+        taskRequirement = record.taskRequirement
+        answerDraft = record.answerDraft
+        isSubmitted = record.isSubmitted
+        annotations = record.annotations
+        candidatePoints = record.candidatePoints
+        draftVersions = record.drafts
+        feedback = record.feedback
+    }
+
+    func persist(to record: ShenlunPracticeRecord) {
+        record.taskRequirement = taskRequirement
+        record.answerDraft = answerDraft
+        record.isSubmitted = isSubmitted
+        if isSubmitted, record.submittedAt == nil { record.submittedAt = .now }
+        record.annotations = annotations
+        record.candidatePoints = candidatePoints
+        record.drafts = draftVersions
+        record.feedback = feedback
+        record.updatedAt = .now
+    }
+
     private func appendVersion() {
         let trimmed = answerDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -61,5 +102,11 @@ final class ShenlunWorkbenchViewModel: ObservableObject {
             createdAt: .now,
             content: trimmed
         ))
+    }
+
+    private func invalidateSubmissionIfNeeded() {
+        guard !isRestoring, isSubmitted else { return }
+        isSubmitted = false
+        feedback = nil
     }
 }

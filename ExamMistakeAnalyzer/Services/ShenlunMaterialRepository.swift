@@ -15,11 +15,40 @@ final class ShenlunMaterialRepository {
         outcome: ShenlunArticleAnalysisOutcome,
         article: OpinionArticle
     ) throws {
-        guard let payload = outcome.payload else { return }
-
         let existing = try articleRecord(for: article.url)
+        guard let payload = outcome.payload, outcome.acceptedCount > 0 else {
+            let record = existing ?? ShenlunArticleAnalysisRecord(articleURL: article.url)
+            if record.stateRaw != ShenlunArticleState.succeeded.rawValue {
+                record.stateRaw = ShenlunArticleState.failed.rawValue
+            }
+            record.analyzedAt = .now
+            record.errorCode = "noAcceptedMaterial"
+            record.rejectedCount = outcome.rejectedCounts.values.reduce(0, +)
+            if existing == nil { context.insert(record) }
+            do {
+                try context.save()
+            } catch {
+                context.rollback()
+                throw error
+            }
+            return
+        }
         if let existing, existing.bodyFingerprint == outcome.fingerprint,
            existing.stateRaw == ShenlunArticleState.succeeded.rawValue {
+            return
+        }
+        if let existing,
+           existing.stateRaw == ShenlunArticleState.succeeded.rawValue,
+           !outcome.isFullySuccessful {
+            existing.analyzedAt = .now
+            existing.errorCode = "partialOutputPreserved"
+            existing.rejectedCount = outcome.rejectedCounts.values.reduce(0, +)
+            do {
+                try context.save()
+            } catch {
+                context.rollback()
+                throw error
+            }
             return
         }
 
@@ -35,6 +64,7 @@ final class ShenlunMaterialRepository {
         articleRecord.analyzedAt = .now
         articleRecord.acceptedCount = outcome.acceptedCount
         articleRecord.rejectedCount = outcome.rejectedCounts.values.reduce(0, +)
+        articleRecord.errorCode = ""
         if existing == nil {
             context.insert(articleRecord)
         }
@@ -54,7 +84,12 @@ final class ShenlunMaterialRepository {
                 context.insert(material)
             }
         }
-        try context.save()
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 
     func articleRecord(for url: String) throws -> ShenlunArticleAnalysisRecord? {
@@ -86,7 +121,12 @@ final class ShenlunMaterialRepository {
         for record in records {
             record.isFeatured = featured
         }
-        try context.save()
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 
     private func deleteMaterialRecords(for articleURL: String) throws {

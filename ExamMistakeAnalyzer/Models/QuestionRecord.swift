@@ -302,40 +302,47 @@ extension QuestionRecord {
 
     /// 原子写入 V2 溯源产物；verified 写回 legacy confirmed，其余一律 unconfirmed。
     func applySourceTraceV2(_ artifact: SourceTraceArtifactV2) throws {
-        try artifact.validatedForPersistence()
-        sourceTraceV2Artifact = artifact
+        let persistedArtifact = artifact.redactedForPersistence()
+        try persistedArtifact.validatedForPersistence()
+        sourceTraceV2Artifact = persistedArtifact
         sourceTraceSchemaVersion = 2
         sourceTracePipelineVersion = "v2.0.0"
         sourceTraceUpdatedAt = .now
 
-        let selected = artifact.decision.selectedCandidateID
-            .flatMap { id in artifact.candidates.first { $0.id == id } }
-        if artifact.decision.resolution == .verifiedSource {
-            sourceTraceStatus = SourceTraceStatus.confirmed.rawValue
-            sourceTraceResult = SourceTraceResult(
+        let selected = persistedArtifact.decision.selectedCandidateID
+            .flatMap { id in persistedArtifact.candidates.first { $0.id == id } }
+        if persistedArtifact.decision.resolution == .verifiedSource {
+            applySourceTrace(SourceTraceResult(
                 status: .confirmed,
                 sourceTitle: selected?.title ?? "",
                 sourceURL: selected?.finalURL ?? selected?.url ?? "",
                 sourceSiteName: selected?.siteName ?? "",
                 sourcePublishedAtText: selected?.publishedDateText ?? "",
-                confidence: artifact.decision.confidence,
+                confidence: persistedArtifact.decision.confidence,
                 evidence: "V2 已核验最可信来源页（证据见详情）。",
                 checkedAt: .now
-            )
+            ))
         } else {
-            sourceTraceStatus = SourceTraceStatus.unconfirmed.rawValue
-            sourceTraceResult = SourceTraceResult(
+            applySourceTrace(SourceTraceResult(
                 status: .unconfirmed,
                 sourceTitle: selected?.title ?? "",
                 sourceURL: selected?.finalURL ?? selected?.url ?? "",
                 sourceSiteName: selected?.siteName ?? "",
                 sourcePublishedAtText: selected?.publishedDateText ?? "",
-                confidence: artifact.decision.confidence,
+                confidence: persistedArtifact.decision.confidence,
                 evidence: "V2 证据未闭合或未核验，保留为未确认。",
                 checkedAt: .now
-            )
+            ))
         }
         updatedAt = .now
+    }
+
+    func invalidateSourceTraceV2() {
+        sourceTraceV2Artifact = nil
+        sourceTraceSchemaVersion = 0
+        sourceTracePipelineVersion = ""
+        sourceTraceUpdatedAt = nil
+        applySourceTrace(SourceTraceResult(status: .pending))
     }
 
     /// 原子写入 V2：JSON、稳定错因、核心摘要与时间戳一次写齐，并生成 V1 稳定投影。

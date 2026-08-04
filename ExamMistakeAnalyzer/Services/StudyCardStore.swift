@@ -15,6 +15,11 @@ struct StudyCardStore {
         return (try? JSONDecoder().decode([StudyCard].self, from: data)) ?? []
     }
 
+    static func loadValidatedBundled() -> [StudyCard] {
+        let cards = loadBundled()
+        return validate(cards).isEmpty ? cards : []
+    }
+
     static func validate(_ cards: [StudyCard]) -> [StudyCardValidationError] {
         var errors: [StudyCardValidationError] = []
         if Set(cards.map(\.id)).count != cards.count {

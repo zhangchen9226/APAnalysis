@@ -38,11 +38,35 @@ final class PoliticalTheoryViewModel: ObservableObject {
             / Double(catalog.items.count)
     }
 
+    var hasIncompleteItems: Bool {
+        guard let catalog else { return false }
+        return catalog.items.contains { !completedItemIDs.contains($0.id) }
+    }
+
     func isCompleted(_ itemID: String) -> Bool {
         completedItemIDs.contains(itemID)
     }
 
-    func markCompleted(itemID: String) {
+    func reloadProgress() {
+        completedItemIDs = Set(
+            UserDefaults.standard.stringArray(forKey: Key.completed) ?? []
+        )
+    }
+
+    func markCompleted(itemID: String, eventStore: StudyEventStore? = nil) throws {
+        guard !completedItemIDs.contains(itemID) else { return }
+        if let eventStore {
+            try eventStore.record(StudyEventRecord(
+                kind: .political,
+                occurredAt: .now,
+                module: "politicalTheory",
+                sourceID: itemID,
+                planTaskKey: "\(DailyPlanBuilder.dateKey(for: .now, calendar: .beijingFixture))-political",
+                attemptedCount: questions(for: itemID).count,
+                correctCount: questions(for: itemID).count,
+                outcome: "completed"
+            ))
+        }
         completedItemIDs.insert(itemID)
         UserDefaults.standard.set(Array(completedItemIDs), forKey: Key.completed)
     }

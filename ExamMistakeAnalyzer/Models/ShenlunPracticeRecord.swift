@@ -9,6 +9,10 @@ final class ShenlunPracticeRecord {
     private var annotationsJSON: String = "[]"
     private var candidatePointsJSON: String = "[]"
     private var draftsJSON: String = "[]"
+    private var feedbackJSON: String = ""
+    var answerDraft: String = ""
+    var isSubmitted: Bool = false
+    var submittedAt: Date?
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
 
@@ -18,6 +22,10 @@ final class ShenlunPracticeRecord {
         annotations: [ShenlunMaterialAnnotation] = [],
         candidatePoints: [ShenlunCandidatePoint] = [],
         drafts: [ShenlunDraftVersion] = [],
+        feedback: ShenlunFeedbackV2? = nil,
+        answerDraft: String = "",
+        isSubmitted: Bool = false,
+        submittedAt: Date? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -26,6 +34,10 @@ final class ShenlunPracticeRecord {
         self.annotations = annotations
         self.candidatePoints = candidatePoints
         self.drafts = drafts
+        self.feedback = feedback
+        self.answerDraft = answerDraft
+        self.isSubmitted = isSubmitted
+        self.submittedAt = submittedAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -70,6 +82,18 @@ final class ShenlunPracticeRecord {
             return decoded
         }
         set { draftsJSON = encode(newValue) }
+    }
+
+    var feedback: ShenlunFeedbackV2? {
+        get {
+            guard !feedbackJSON.isEmpty,
+                  let data = feedbackJSON.data(using: .utf8) else { return nil }
+            return try? JSONDecoder().decode(ShenlunFeedbackV2.self, from: data)
+        }
+        set {
+            feedbackJSON = newValue.flatMap { try? JSONEncoder().encode($0) }
+                .map { String(decoding: $0, as: UTF8.self) } ?? ""
+        }
     }
 
     private func encode<T: Encodable>(_ value: T) -> String {

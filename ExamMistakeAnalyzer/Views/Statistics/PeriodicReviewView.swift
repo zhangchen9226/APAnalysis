@@ -156,8 +156,10 @@ final class PeriodicReviewViewModel: ObservableObject {
 }
 
 struct PeriodicReviewView: View {
+    @Environment(\.appTheme) private var theme
     @Query private var records: [QuestionRecord]
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var composition: AppComposition
     @StateObject private var vm = PeriodicReviewViewModel()
 
     var body: some View {
@@ -188,7 +190,7 @@ struct PeriodicReviewView: View {
             }
         }
         .padding()
-        .background(Color.platformGroupedBackground)
+        .background(theme.background)
         .navigationTitle("阶段性复盘")
         .inlineNavigationTitle()
     }
@@ -215,7 +217,13 @@ struct PeriodicReviewView: View {
 
     private var generateButton: some View {
         Button {
-            Task { await vm.generateV2(records: records, settings: settings) }
+            Task {
+                if composition.analysisMode == .v2 {
+                    await vm.generateV2(records: records, settings: settings)
+                } else {
+                    await vm.generate(records: records, settings: settings)
+                }
+            }
         } label: {
             Label("生成复盘报告", systemImage: "sparkles")
                 .frame(maxWidth: .infinity)

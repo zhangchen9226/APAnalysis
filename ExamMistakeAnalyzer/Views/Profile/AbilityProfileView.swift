@@ -3,6 +3,7 @@ import SwiftData
 
 /// 能力画像：先弱项与趋势，再模块卡、错因复发、速度/准确率与历史计数。
 struct AbilityProfileView: View {
+    @Environment(\.appTheme) private var theme
     @Query private var questions: [QuestionRecord]
     @Query private var events: [StudyEventRecord]
     @Query private var papers: [ExamPaperReview]
@@ -35,7 +36,7 @@ struct AbilityProfileView: View {
             }
             .padding()
         }
-        .background(Color.platformGroupedBackground)
+        .background(theme.background)
         .navigationTitle("能力画像")
         .onAppear {
             vm.refresh(questions: questions, events: events, papers: papers)
@@ -81,9 +82,17 @@ struct AbilityProfileView: View {
                             Text(format(value))
                                 .font(.callout.weight(.semibold))
                         } else {
-                            Text("数据不足")
-                                .font(.callout)
-                                .foregroundStyle(.orange)
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text("数据不足")
+                                    .font(.callout)
+                                    .foregroundStyle(.orange)
+                                if let reason = metric.insufficientDataReason {
+                                    Text(reason)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .multilineTextAlignment(.trailing)
+                                }
+                            }
                         }
                     }
                     Text("来源：\(metric.sourceDescription) · 样本 \(metric.sampleSize)\(rangeText(metric.dateRange))")

@@ -5,9 +5,12 @@ import SwiftData
 struct TodayView: View {
     @EnvironmentObject private var navigation: AppNavigationState
     @EnvironmentObject private var composition: AppComposition
+    @EnvironmentObject private var settings: AppSettings
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.appTheme) private var theme
     @Query private var records: [QuestionRecord]
     @Query private var shenlunMaterials: [ShenlunMaterialRecord]
+    @Query private var studyEvents: [StudyEventRecord]
     @StateObject private var planVM = TodayPlanViewModel()
     @StateObject private var politicalVM = PoliticalTheoryViewModel()
 
@@ -16,13 +19,17 @@ struct TodayView: View {
             VStack(spacing: 16) {
                 metricsCard
                 if composition.flags.learningLoopV2, let plan = planVM.plan {
-                    TodayPlanSection(plan: plan)
+                    TodayPlanSection(
+                        plan: plan,
+                        completedTaskIDs: completedTaskIDs,
+                        onSelect: openTask
+                    )
                 }
                 quickActions
             }
             .padding()
         }
-        .background(Color.platformGroupedBackground)
+        .background(theme.background)
         .navigationTitle("今日")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -36,7 +43,17 @@ struct TodayView: View {
         .onAppear {
             refreshEvidence()
         }
-        .onChange(of: records.count) { _, _ in
+        .onChange(of: evidenceSignature) { _, _ in
+            refreshEvidence()
+        }
+        .onChange(of: shenlunMaterials.count) { _, _ in
+            refreshEvidence()
+        }
+        .onChange(of: settings.dailyStudyMinutes) { _, _ in
+            refreshEvidence()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .learningDataDidChange)) { _ in
+            politicalVM.reloadProgress()
             refreshEvidence()
         }
     }
@@ -86,20 +103,53 @@ struct TodayView: View {
         ReviewViewModel(now: .now).queue(from: records).count
     }
 
+    private var evidenceSignature: String {
+        records.map {
+            "\($0.id.uuidString)|\($0.masteryStatus)|\($0.nextReviewAt?.timeIntervalSince1970 ?? 0)"
+        }.sorted().joined(separator: ";")
+    }
+
+    private var completedTaskIDs: Set<String> {
+        guard let plan = planVM.plan else { return [] }
+        return Set(plan.tasks.compactMap { task in
+            let count = studyEvents
+                .filter { $0.planTaskKey == task.id }
+                .map(\.attemptedCount)
+                .reduce(0, +)
+            return count >= task.requiredEventCount ? task.id : nil
+        })
+    }
+
     private func refreshEvidence() {
-        let stats = StatisticsViewModel().compute(from: records)
+        planVM.availableMinutes = settings.dailyStudyMinutes
         let weakness: WeaknessInput
-        if let top = stats.typeCounts.max(by: { $0.count < $1.count }), top.count >= 5 {
-            weakness = .supported(top.type)
+        let grouped = Dictionary(grouping: records, by: \.typeEnum)
+        let supported = grouped.compactMap { type, values -> (QuestionType, Double)? in
+            guard values.count >= 5 else { return nil }
+            let weak = values.filter { $0.masteryEnum != .mastered }.count
+            return (type, Double(weak) / Double(values.count))
+        }
+        if let top = supported.max(by: { $0.1 < $1.1 }) {
+            weakness = .supported(top.0)
         } else {
             weakness = .insufficientData
         }
         planVM.updateEvidence(
             dueCount: dueCount,
             weakness: weakness,
-            politicalAvailable: politicalVM.catalog != nil,
+            politicalAvailable: composition.flags.politicalTheory
+                && politicalVM.hasIncompleteItems,
             shenlunAvailable: !shenlunMaterials.isEmpty
         )
+    }
+
+    private func openTask(_ task: StudyTask) {
+        switch task.kind {
+        case .dueReview, .weaknessDrill, .politicalTopic:
+            navigation.selectedSection = .training
+        case .shenlunReading, .shenlunWorkbench:
+            navigation.selectedSection = .materials
+        }
     }
 }
 

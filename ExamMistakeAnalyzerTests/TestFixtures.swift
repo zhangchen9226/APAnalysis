@@ -28,15 +28,7 @@ final class FixtureLoader {
 
 // MARK: - 固定日历与日期（北京时间，测试确定性）
 
-extension Calendar {
-    /// 北京时区的公历，所有测试使用同一实例避免时区抖动。
-    static var beijingFixture: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
-        calendar.locale = Locale(identifier: "zh_CN")
-        return calendar
-    }
-}
+// Calendar.beijingFixture 定义在生产 target（Platform.swift），测试直接复用。
 
 enum FixtureDates {
     /// 2026-08-04 10:00（北京时间）

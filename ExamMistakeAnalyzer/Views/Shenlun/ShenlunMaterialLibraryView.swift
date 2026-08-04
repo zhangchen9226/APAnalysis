@@ -6,9 +6,10 @@ struct ShenlunMaterialLibraryView: View {
     @Environment(\.modelContext) private var modelContext
     @StateObject private var vm = ShenlunMaterialViewModel()
     @State private var showFilters = false
+    @State private var articles = OpinionArticleStore.load()
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if vm.groups.isEmpty {
                 ContentUnavailableView(
                     "还没有申论素材",
@@ -19,9 +20,13 @@ struct ShenlunMaterialLibraryView: View {
                 List {
                     Section {
                         ForEach(vm.visibleGroups, id: \.groupKey) { group in
-                            ShenlunMaterialRow(group: group) {
+                            ShenlunMaterialRow(group: group, articles: articles) {
                                 Task {
-                                    try? await vm.toggleFeatured(groupKey: group.groupKey)
+                                    do {
+                                        try await vm.toggleFeatured(groupKey: group.groupKey)
+                                    } catch {
+                                        vm.errorMessage = "精选状态保存失败：\(error.localizedDescription)"
+                                    }
                                 }
                             }
                         }
@@ -30,6 +35,12 @@ struct ShenlunMaterialLibraryView: View {
                     }
                 }
                 .platformGroupedListStyle()
+            }
+            if let error = vm.errorMessage {
+                Text(error)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .padding()
             }
         }
         .navigationTitle("素材库")

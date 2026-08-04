@@ -4,6 +4,7 @@ import Charts
 
 struct StatisticsView: View {
     @Query private var records: [QuestionRecord]
+    @Environment(\.appTheme) private var theme
     private let vm = StatisticsViewModel()
     private var data: StatisticsData { vm.compute(from: records) }
 
@@ -27,7 +28,7 @@ struct StatisticsView: View {
                     }
                     .padding()
                 }
-                .background(Color.platformGroupedBackground)
+                .background(theme.background)
             }
         }
         .navigationTitle("统计分析")

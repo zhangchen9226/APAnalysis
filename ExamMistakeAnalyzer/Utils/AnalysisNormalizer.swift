@@ -169,7 +169,10 @@ struct AnalysisNormalizer {
     }
 
     private static func quotedEntityTokens(_ text: String) -> [String] {
-        let patterns = ["「([^」]+)」", "『([^』]+)』", "“([^”]+)”", "‘([^’]+)’"]
+        let patterns = [
+            "「([^」]+)」", "『([^』]+)』", "“([^”]+)”", "‘([^’]+)’",
+            "\"([^\"]+)\"", "'([^']+)'",
+        ]
         var result: [String] = []
         for pattern in patterns {
             for match in matches(in: text, pattern: pattern, group: 1) {

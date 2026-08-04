@@ -38,9 +38,9 @@ final class SourceTraceCoordinator {
         self.featureFlags = featureFlags
         self.telemetry = telemetry
         self.capturedResult = capturedResult
-        self.mode = featureFlags.sourceTraceV2
-            ? (featureFlags.sourceTraceShadowMode ? .shadow : .v2)
-            : .legacy
+        self.mode = featureFlags.sourceTraceShadowMode
+            ? .shadow
+            : (featureFlags.sourceTraceV2 ? .v2 : .legacy)
     }
 
     /// 测试夹具用：直接由结果推导展示状态。
@@ -93,31 +93,40 @@ final class SourceTraceCoordinator {
         guard let runner = traceRunner else { return }
         let request = makeRequest(for: record)
         let v1Status = record.sourceTraceResult.status.rawValue
+        let startedAt = Date()
         do {
             let artifact = try await runner(request)
             telemetry?(SourceTraceTelemetryEvent.make(
                 from: artifact,
                 v1Status: v1Status,
                 selectedURLsAgree: selectedURLsAgree(v1: record.sourceTraceResult.sourceURL, artifact: artifact),
+                latencyMilliseconds: Int(Date().timeIntervalSince(startedAt) * 1_000),
                 failureCode: nil
             ))
         } catch let error as SourceTraceGatewayError {
-            telemetry?(.failure(v1Status: v1Status, failureCode: failureCode(error)))
+            telemetry?(.failure(
+                v1Status: v1Status,
+                failureCode: failureCode(error),
+                latencyMilliseconds: Int(Date().timeIntervalSince(startedAt) * 1_000)
+            ))
         } catch {
-            telemetry?(.failure(v1Status: v1Status, failureCode: "unknown"))
+            telemetry?(.failure(
+                v1Status: v1Status,
+                failureCode: "unknown",
+                latencyMilliseconds: Int(Date().timeIntervalSince(startedAt) * 1_000)
+            ))
         }
     }
 
     /// 题干已变化时旧产物不可复用。
     static func canReuseV2Artifact(for record: QuestionRecord) -> Bool {
         guard let artifact = record.sourceTraceV2Artifact else { return false }
-        let normalized = SourceQueryBuilder.normalizedText(
-            record.questionStem.isEmpty ? record.ocrRawText : record.questionStem
+        let current = SourceTraceGatewayRequest.make(
+            stem: record.questionStem.isEmpty ? record.ocrRawText : record.questionStem,
+            options: record.options.map(\.text),
+            correctAnswer: record.correctAnswer
         )
-        let hash = SHA256.hash(data: Data(normalized.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
-        return artifact.stemHash == hash
+        return artifact.stemHash == current.stemHash
     }
 
     // MARK: - 私有

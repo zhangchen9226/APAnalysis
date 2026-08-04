@@ -46,11 +46,45 @@ final class StorageService {
         save()
     }
 
-    func save() {
+    func deleteAllData() throws {
+        let questions = try context.fetch(FetchDescriptor<QuestionRecord>())
+        let imageFiles = questions.compactMap(\.imageFileName)
+        for record in questions {
+            context.delete(record)
+        }
+        for record in try context.fetch(FetchDescriptor<ShenlunArticleAnalysisRecord>()) { context.delete(record) }
+        for record in try context.fetch(FetchDescriptor<ShenlunMaterialRecord>()) { context.delete(record) }
+        for record in try context.fetch(FetchDescriptor<ShenlunPracticeRecord>()) { context.delete(record) }
+        for record in try context.fetch(FetchDescriptor<StudyEventRecord>()) { context.delete(record) }
+        for record in try context.fetch(FetchDescriptor<ExamPaperReview>()) { context.delete(record) }
         do {
             try context.save()
         } catch {
+            context.rollback()
+            throw error
+        }
+        imageFiles.forEach { _ = ImageFileStorage.shared.delete(named: $0) }
+        let defaults = UserDefaults.standard
+        [
+            "shenlun_analyzed_article_urls",
+            "shenlun_material_analysis",
+            "shenlun_v2_migration_completed",
+            "political_theory_completed_items",
+            "study_card_next_review_dates",
+            "source_trace_shadow_metrics_v1",
+        ].forEach { defaults.removeObject(forKey: $0) }
+        NotificationCenter.default.post(name: .learningDataDidChange, object: nil)
+    }
+
+    @discardableResult
+    func save() -> Bool {
+        do {
+            try context.save()
+            return true
+        } catch {
+            context.rollback()
             print("⚠️ StorageService save error: \(error)")
+            return false
         }
     }
 
@@ -73,4 +107,8 @@ final class StorageService {
     func count() -> Int {
         (try? context.fetchCount(FetchDescriptor<QuestionRecord>())) ?? 0
     }
+}
+
+extension Notification.Name {
+    static let learningDataDidChange = Notification.Name("APAnalysis.LearningDataDidChange")
 }

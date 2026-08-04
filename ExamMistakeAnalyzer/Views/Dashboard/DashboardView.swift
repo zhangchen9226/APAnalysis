@@ -5,6 +5,7 @@ import Charts
 struct DashboardView: View {
     @Query(sort: \QuestionRecord.createdAt, order: .reverse) private var records: [QuestionRecord]
     @EnvironmentObject private var navigation: AppNavigationState
+    @Environment(\.appTheme) private var theme
 
     private let vm = DashboardViewModel()
 
@@ -22,7 +23,7 @@ struct DashboardView: View {
             }
             .padding()
         }
-        .background(Color.platformGroupedBackground)
+        .background(theme.background)
         .navigationTitle("今日")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
