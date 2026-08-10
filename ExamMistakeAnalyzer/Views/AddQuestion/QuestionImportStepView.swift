@@ -59,7 +59,7 @@ struct QuestionImportStepView: View {
                         #endif
 
                         Button {
-                            vm.drafts.append(QuestionDraft(image: nil))
+                            vm.addManualDraftAndBeginAnswering()
                         } label: {
                             Label("手动录入", systemImage: "keyboard")
                                 .frame(maxWidth: .infinity)
@@ -83,9 +83,9 @@ struct QuestionImportStepView: View {
                                     .foregroundStyle(.secondary)
                             }
                             Button {
-                                vm.beginVerification()
+                                vm.beginAnswering()
                             } label: {
-                                Label("开始校对", systemImage: "pencil.and.outline")
+                                Label("继续填写作答信息", systemImage: "arrow.right.circle")
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)

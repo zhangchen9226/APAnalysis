@@ -1,16 +1,17 @@
 import Foundation
 
-/// 三步录题步骤。
+/// 录题步骤：导入后先完成作答信息，题干校对作为按需进入的独立页面。
 enum CaptureStep: Equatable {
     case importStep
+    case answer(index: Int)
     case verify(index: Int)
     case save
 
-    /// 步骤序号：0 导入 / 1 校对 / 2 保存。
+    /// 步骤序号：0 导入 / 1 作答（含可选校对）/ 2 保存。
     var stepIndex: Int {
         switch self {
         case .importStep: 0
-        case .verify: 1
+        case .answer(_), .verify(_): 1
         case .save: 2
         }
     }

@@ -1,1 +1,13 @@
 .worktrees/
+build/
+ChainMind.xcworkspace
+Pods/
+.DS_Store
+.codegraph
+.pgyer.env
+.appstore.env
+CLAUDE.md
+# Local machine/editor state
+.codegraph/
+*.xcuserstate
+**/xcuserdata/

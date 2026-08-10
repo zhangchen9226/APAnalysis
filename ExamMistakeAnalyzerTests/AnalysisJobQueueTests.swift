@@ -8,7 +8,7 @@ final class AnalysisJobQueueTests: XCTestCase {
         let queue = AnalysisJobQueue(maxConcurrentJobs: 3, worker: probe.work)
         await queue.enqueue(recordIDs: (0..<20).map { _ in UUID() })
         await queue.waitUntilIdle()
-        let maximum = await probe.maximumConcurrentCount
+        let maximum = probe.maximumConcurrentCount
         XCTAssertLessThanOrEqual(maximum, 3)
     }
 
@@ -21,7 +21,8 @@ final class AnalysisJobQueueTests: XCTestCase {
         await queue.waitUntilIdle()
         let state = await queue.state(of: ids[3])
         XCTAssertEqual(state, .cancelled)
-        XCTAssertLessThan(await probe.completedCount, 5)
+        let completed = probe.completedCount
+        XCTAssertLessThan(completed, 5)
     }
 
     func testResumePendingRequeuesRunningJobs() async {
@@ -33,6 +34,21 @@ final class AnalysisJobQueueTests: XCTestCase {
         await queue.waitUntilIdle()
         let pending = await queue.pendingCount
         XCTAssertEqual(pending, 0)
+    }
+
+    func testQueueFinishesPendingJobsAfterOwnerReleasesIt() async {
+        let probe = ConcurrencyProbe(delayNanoseconds: 20_000_000)
+        var queue: AnalysisJobQueue? = AnalysisJobQueue(maxConcurrentJobs: 1, worker: probe.work)
+        weak let weakQueue = queue
+
+        await queue?.enqueue(recordIDs: (0..<5).map { _ in UUID() })
+        queue = nil
+
+        XCTAssertNotNil(weakQueue)
+        for _ in 0..<100 where probe.completedCount < 5 {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(probe.completedCount, 5)
     }
 }
 
@@ -51,27 +67,23 @@ final class ConcurrencyProbe: @unchecked Sendable {
 
     var work: @Sendable (UUID) async -> Void {
         { [self] _ in
-            lock.lock()
-            current += 1
-            maximum = max(maximum, current)
-            lock.unlock()
+            lock.withLock {
+                current += 1
+                maximum = max(maximum, current)
+            }
             try? await Task.sleep(nanoseconds: delayNanoseconds)
-            lock.lock()
-            current -= 1
-            completed += 1
-            lock.unlock()
+            lock.withLock {
+                current -= 1
+                completed += 1
+            }
         }
     }
 
     var maximumConcurrentCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return maximum
+        lock.withLock { maximum }
     }
 
     var completedCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return completed
+        lock.withLock { completed }
     }
 }

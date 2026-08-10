@@ -3,6 +3,23 @@ import XCTest
 
 final class PromptBuilderTests: XCTestCase {
 
+    func testLegacySystemPromptIsBriefAndAntiRepetition() {
+        let system = PromptBuilder.systemPrompt
+        XCTAssertTrue(system.contains("便签式") || system.contains("10 秒"))
+        XCTAssertTrue(system.contains("同一事实只写进一个字段") || system.contains("禁止跨字段"))
+        XCTAssertTrue(system.contains("550"))
+        XCTAssertFalse(system.contains("不少于 2-3 句话"))
+        XCTAssertFalse(system.contains("详尽的分析"))
+        XCTAssertFalse(system.contains("像给学生讲课"))
+    }
+
+    func testAnalysisV2SystemPromptEnforcesShortHeadlineAndNoLectureTone() {
+        let system = PromptBuilder.analysisV2SystemPrompt(mode: .core)
+        XCTAssertTrue(system.contains("headline ≤ 28") || system.contains("headline ≤ 28 字"))
+        XCTAssertTrue(system.contains("便签") || system.contains("讲义"))
+        XCTAssertTrue(system.contains("不得推测") || system.contains("missingInputs"))
+    }
+
     func testPromptOnlyContainsCurrentQuestionTypeMethod() {
         let prompt = PromptBuilder.analysisV2(input: .fixture(type: .ziliao), mode: .core)
         XCTAssertTrue(prompt.contains("ABRX"))

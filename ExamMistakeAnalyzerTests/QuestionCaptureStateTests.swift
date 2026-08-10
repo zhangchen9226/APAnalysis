@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import ExamMistakeAnalyzer
 
 @MainActor
@@ -12,9 +13,35 @@ final class QuestionCaptureStateTests: XCTestCase {
     }
 
     func testSavingDoesNotRequireAnyAPIKey() async throws {
-        let vm = AddQuestionViewModel.fixture(valid: 1, hasDeepSeekKey: false)
-        let result = try await vm.saveValidDrafts(analyzeAfterSave: false)
+        var analysisCalls = 0
+        let vm = AddQuestionViewModel(analyzeQuestion: { _, _ in
+            analysisCalls += 1
+            return (AIAnalysisResult(), "不应产生的分析")
+        })
+        let draft = QuestionDraft(image: nil)
+        draft.questionStem = "无 Key 也要保存"
+        draft.correctAnswer = "A"
+        draft.userAnswer = "B"
+        vm.drafts = [draft]
+        let container = try ModelContainer(
+            for: QuestionRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let storage = StorageService(context: container.mainContext)
+        let settings = AppSettings(
+            defaults: UserDefaults(suiteName: UUID().uuidString)!,
+            keychain: EmptyAnalysisKeychainStub()
+        )
+
+        let result = try await vm.saveValidDrafts(
+            analyzeInBackground: false,
+            storage: storage,
+            settings: settings
+        )
+
         XCTAssertEqual(result.savedCount, 1)
+        XCTAssertEqual(storage.count(), 1)
+        XCTAssertEqual(analysisCalls, 0)
     }
 
     func testManualCorrectionAfterRecognitionFailureIsValid() {
@@ -40,12 +67,14 @@ final class QuestionCaptureStateTests: XCTestCase {
 // MARK: - 测试夹具
 
 extension AddQuestionViewModel {
-    static func fixture(valid: Int, invalid: Int, hasDeepSeekKey: Bool = true) -> AddQuestionViewModel {
+    static func fixture(valid: Int, invalid: Int) -> AddQuestionViewModel {
         let vm = AddQuestionViewModel()
         for index in 0..<valid {
             let draft = QuestionDraft(image: nil)
             draft.questionStem = "有效题干 \(index)"
             draft.recognitionState = .recognized
+            draft.correctAnswer = "A"
+            draft.userAnswer = "B"
             vm.drafts.append(draft)
         }
         for _ in 0..<invalid {
@@ -55,4 +84,10 @@ extension AddQuestionViewModel {
         }
         return vm
     }
+}
+
+private final class EmptyAnalysisKeychainStub: KeychainStoring {
+    func save(_: String, for _: String) -> Bool { true }
+    func load(_: String) -> String? { nil }
+    func delete(_: String) -> Bool { true }
 }

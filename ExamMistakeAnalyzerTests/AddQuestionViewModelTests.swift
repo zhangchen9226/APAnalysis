@@ -20,6 +20,39 @@ final class AddQuestionViewModelTests: XCTestCase {
         return try! JSONDecoder().decode(VisionOCRResult.self, from: Data(json.utf8))
     }
 
+    private func analysisV2Fixture() -> AIAnalysisV2 {
+        AIAnalysisV2(
+            diagnosis: AnalysisDiagnosis(
+                errorCode: .keywordIgnored,
+                thinkingCode: .evidenceSkipped,
+                headline: "V2 分析已完成",
+                evidence: ["忽略了题干关键词"],
+                confidence: 0.8,
+                missingInputs: []
+            ),
+            contrast: AnswerContrast(
+                userChoice: "B",
+                correctChoice: "A",
+                decisiveDifference: "A 符合题干限定"
+            ),
+            solution: AnalysisSolution(key: "先核对限定词", steps: []),
+            actions: [],
+            knowledgeTags: ["审题"],
+            trap: "忽略限定词",
+            optionNotes: []
+        )
+    }
+
+    private func analysisMetadataFixture() -> AnalysisRequestMetadata {
+        AnalysisRequestMetadata(
+            finishReason: "stop",
+            promptTokens: 10,
+            completionTokens: 20,
+            requestID: "test-request",
+            latencyMilliseconds: 30
+        )
+    }
+
     func testDraftsKeepIndependentFieldsAndInputOrder() {
         let first = PlatformImage()
         let second = PlatformImage()
@@ -159,6 +192,318 @@ final class AddQuestionViewModelTests: XCTestCase {
         XCTAssertEqual(records[2].aiAnalysis, "分析-题目3")
     }
 
+    func testSavingWithoutBackgroundSelectionStillRunsAnalysis() async throws {
+        let gate = AnalysisGate()
+        let analysisStarted = expectation(description: "前台分析已启动")
+        let completion = AnalysisCompletionProbe()
+        let vm = AddQuestionViewModel(analyzeQuestion: { _, _ in
+            analysisStarted.fulfill()
+            await gate.wait()
+            return (AIAnalysisResult(), "前台分析结果")
+        })
+        let draft = QuestionDraft()
+        draft.questionStem = "待分析题目"
+        draft.correctAnswer = "A"
+        draft.userAnswer = "B"
+        vm.drafts = [draft]
+
+        let container = try ModelContainer(
+            for: QuestionRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let storage = StorageService(context: container.mainContext)
+        let settings = AppSettings(
+            defaults: UserDefaults(suiteName: UUID().uuidString)!,
+            keychain: AnalysisKeychainStub()
+        )
+        settings.apiKey = "test-key"
+
+        let saveTask = Task { @MainActor in
+            let result = try await vm.saveValidDrafts(
+                analyzeInBackground: false,
+                storage: storage,
+                settings: settings
+            )
+            await completion.markCompleted()
+            return result
+        }
+
+        await fulfillment(of: [analysisStarted], timeout: 1)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let returnedBeforeAnalysisFinished = await completion.isCompleted
+        XCTAssertFalse(returnedBeforeAnalysisFinished)
+
+        await gate.open()
+        _ = try await saveTask.value
+        let returnedAfterAnalysisFinished = await completion.isCompleted
+        XCTAssertTrue(returnedAfterAnalysisFinished)
+        XCTAssertEqual(storage.fetchAll().first?.aiAnalysis, "前台分析结果")
+    }
+
+    func testSavingWithBackgroundSelectionReturnsBeforeAnalysisFinishes() async throws {
+        let gate = AnalysisGate()
+        let analysisStarted = expectation(description: "后台分析已启动")
+        let saveReturned = expectation(description: "保存已返回")
+        let vm = AddQuestionViewModel(analyzeQuestion: { _, _ in
+            analysisStarted.fulfill()
+            await gate.wait()
+            return (AIAnalysisResult(), "后台分析结果")
+        })
+        let draft = QuestionDraft()
+        draft.questionStem = "待后台分析题目"
+        draft.correctAnswer = "A"
+        draft.userAnswer = "B"
+        vm.drafts = [draft]
+
+        let container = try ModelContainer(
+            for: QuestionRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let storage = StorageService(context: container.mainContext)
+        let settings = AppSettings(
+            defaults: UserDefaults(suiteName: UUID().uuidString)!,
+            keychain: AnalysisKeychainStub()
+        )
+        settings.apiKey = "test-key"
+
+        let saveTask = Task { @MainActor in
+            defer { saveReturned.fulfill() }
+            return try await vm.saveValidDrafts(
+                analyzeInBackground: true,
+                storage: storage,
+                settings: settings
+            )
+        }
+
+        await fulfillment(of: [analysisStarted], timeout: 1)
+        await fulfillment(of: [saveReturned], timeout: 0.2)
+        await gate.open()
+        _ = try await saveTask.value
+
+        let deadline = Date().addingTimeInterval(1)
+        while storage.fetchAll().first?.analysisJobState != .succeeded,
+              Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(storage.fetchAll().first?.analysisJobState, .succeeded)
+        XCTAssertEqual(storage.fetchAll().first?.aiAnalysis, "后台分析结果")
+    }
+
+    func testV2SavingWithoutBackgroundSelectionWaitsForAnalysis() async throws {
+        let gate = AnalysisGate()
+        let analysisStarted = expectation(description: "V2 前台分析已启动")
+        let completion = AnalysisCompletionProbe()
+        let expectedAnalysis = analysisV2Fixture()
+        let metadata = analysisMetadataFixture()
+        let vm = AddQuestionViewModel(
+            analyzeV2: { _, _ in
+                analysisStarted.fulfill()
+                await gate.wait()
+                return .valid(expectedAnalysis, metadata)
+            },
+            analysisMode: .v2
+        )
+        let draft = QuestionDraft()
+        draft.questionStem = "V2 前台题目"
+        draft.correctAnswer = "A"
+        draft.userAnswer = "B"
+        vm.drafts = [draft]
+        let container = try ModelContainer(
+            for: QuestionRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let storage = StorageService(context: container.mainContext)
+        let settings = AppSettings(
+            defaults: UserDefaults(suiteName: UUID().uuidString)!,
+            keychain: AnalysisKeychainStub()
+        )
+        settings.apiKey = "test-key"
+
+        let saveTask = Task { @MainActor in
+            let result = try await vm.saveValidDrafts(
+                analyzeInBackground: false,
+                storage: storage,
+                settings: settings
+            )
+            await completion.markCompleted()
+            return result
+        }
+
+        await fulfillment(of: [analysisStarted], timeout: 1)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let returnedBeforeAnalysisFinished = await completion.isCompleted
+        XCTAssertFalse(returnedBeforeAnalysisFinished)
+
+        await gate.open()
+        _ = try await saveTask.value
+        XCTAssertEqual(storage.fetchAll().first?.analysisV2, expectedAnalysis)
+    }
+
+    func testV2SavingWithBackgroundSelectionReturnsBeforeAnalysisFinishes() async throws {
+        let gate = AnalysisGate()
+        let analysisStarted = expectation(description: "V2 后台分析已启动")
+        let saveReturned = expectation(description: "V2 后台保存已返回")
+        let expectedAnalysis = analysisV2Fixture()
+        let metadata = analysisMetadataFixture()
+        let vm = AddQuestionViewModel(
+            analyzeV2: { _, _ in
+                analysisStarted.fulfill()
+                await gate.wait()
+                return .valid(expectedAnalysis, metadata)
+            },
+            analysisMode: .v2
+        )
+        let draft = QuestionDraft()
+        draft.questionStem = "V2 后台题目"
+        draft.correctAnswer = "A"
+        draft.userAnswer = "B"
+        vm.drafts = [draft]
+        let container = try ModelContainer(
+            for: QuestionRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let storage = StorageService(context: container.mainContext)
+        let settings = AppSettings(
+            defaults: UserDefaults(suiteName: UUID().uuidString)!,
+            keychain: AnalysisKeychainStub()
+        )
+        settings.apiKey = "test-key"
+
+        let saveTask = Task { @MainActor in
+            defer { saveReturned.fulfill() }
+            return try await vm.saveValidDrafts(
+                analyzeInBackground: true,
+                storage: storage,
+                settings: settings
+            )
+        }
+
+        await fulfillment(of: [analysisStarted], timeout: 1)
+        await fulfillment(of: [saveReturned], timeout: 0.2)
+        await gate.open()
+        _ = try await saveTask.value
+
+        let deadline = Date().addingTimeInterval(1)
+        while storage.fetchAll().first?.analysisJobState != .succeeded,
+              Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(storage.fetchAll().first?.analysisJobState, .succeeded)
+        XCTAssertEqual(storage.fetchAll().first?.analysisV2, expectedAnalysis)
+    }
+
+    func testResumePendingJobsRestartsQueuedAndRunningRecords() async throws {
+        var analyzedIDs: [UUID] = []
+        let vm = AddQuestionViewModel(analyzeQuestion: { record, _ in
+            analyzedIDs.append(record.id)
+            return (AIAnalysisResult(), "恢复分析")
+        })
+        let queued = QuestionRecord(questionStem: "排队中的题目")
+        queued.analysisJobState = .queued
+        let running = QuestionRecord(questionStem: "中断执行的题目")
+        running.analysisJobState = .running
+        let succeeded = QuestionRecord(questionStem: "已完成的题目")
+        succeeded.analysisJobState = .succeeded
+
+        let container = try ModelContainer(
+            for: QuestionRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let storage = StorageService(context: container.mainContext)
+        storage.insert([queued, running, succeeded])
+        let settings = AppSettings(
+            defaults: UserDefaults(suiteName: UUID().uuidString)!,
+            keychain: AnalysisKeychainStub()
+        )
+
+        vm.resumePendingJobs(storage: storage, settings: settings)
+        try await Task.sleep(nanoseconds: 30_000_000)
+        XCTAssertTrue(analyzedIDs.isEmpty)
+
+        settings.apiKey = "test-key"
+
+        vm.resumePendingJobs(storage: storage, settings: settings)
+        vm.resumePendingJobs(storage: storage, settings: settings)
+
+        let deadline = Date().addingTimeInterval(1)
+        while (queued.analysisJobState != .succeeded || running.analysisJobState != .succeeded),
+              Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(Set(analyzedIDs), [queued.id, running.id])
+        XCTAssertEqual(analyzedIDs.count, 2)
+        XCTAssertEqual(queued.analysisJobState, .succeeded)
+        XCTAssertEqual(running.analysisJobState, .succeeded)
+        XCTAssertEqual(succeeded.analysisJobState, .succeeded)
+    }
+
+    func testV2ResumePendingJobsPersistsAnalysis() async throws {
+        let expectedAnalysis = analysisV2Fixture()
+        let metadata = analysisMetadataFixture()
+        let vm = AddQuestionViewModel(
+            analyzeV2: { _, _ in .valid(expectedAnalysis, metadata) },
+            analysisMode: .v2
+        )
+        let queued = QuestionRecord(questionStem: "V2 待恢复题目")
+        queued.analysisJobState = .queued
+        let container = try ModelContainer(
+            for: QuestionRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let storage = StorageService(context: container.mainContext)
+        storage.insert(queued)
+        let settings = AppSettings(
+            defaults: UserDefaults(suiteName: UUID().uuidString)!,
+            keychain: AnalysisKeychainStub()
+        )
+        settings.apiKey = "test-key"
+
+        vm.resumePendingJobs(storage: storage, settings: settings)
+
+        let deadline = Date().addingTimeInterval(1)
+        while queued.analysisJobState != .succeeded, Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(queued.analysisJobState, .succeeded)
+        XCTAssertEqual(queued.analysisV2, expectedAnalysis)
+    }
+
+    func testCancellingQueuedAnalysisPersistsCancelledState() async throws {
+        let gate = AnalysisGate()
+        let analysisStarted = expectation(description: "前三个后台任务已启动")
+        analysisStarted.expectedFulfillmentCount = 3
+        var analysisCalls = 0
+        let vm = AddQuestionViewModel(analyzeQuestion: { _, _ in
+            analysisCalls += 1
+            analysisStarted.fulfill()
+            await gate.wait()
+            return (AIAnalysisResult(), "后台分析")
+        })
+        let records = (0..<4).map { index in
+            let record = QuestionRecord(questionStem: "题目 \(index)")
+            record.analysisJobState = .queued
+            return record
+        }
+        let container = try ModelContainer(
+            for: QuestionRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let storage = StorageService(context: container.mainContext)
+        storage.insert(records)
+
+        vm.enqueueAnalysis(records: records, settings: AppSettings(), storage: storage)
+        await fulfillment(of: [analysisStarted], timeout: 1)
+        vm.cancelAnalysis(recordID: records[3].id)
+        try await Task.sleep(nanoseconds: 20_000_000)
+
+        XCTAssertEqual(records[3].analysisJobState, .cancelled)
+
+        await gate.open()
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(analysisCalls, 3)
+    }
+
     func testRecognizedClozeAutomaticallyTracesAndPersistsResult() async {
         var traceCalls = 0
         let traced = SourceTraceResult(
@@ -171,7 +516,7 @@ final class AddQuestionViewModelTests: XCTestCase {
             recognizeText: { _ in "OCR" },
             structureQuestion: { [self] _, _ in clozeResult() },
             hasSearchConfiguration: { _ in true },
-            traceSource: { _, _, subtype, _ in
+            traceSource: { _, _, subtype, _, _ in
                 traceCalls += 1
                 XCTAssertEqual(subtype, .cloze)
                 return traced
@@ -194,7 +539,7 @@ final class AddQuestionViewModelTests: XCTestCase {
             recognizeText: { _ in "OCR" },
             structureQuestion: { [self] _, _ in clozeResult() },
             hasSearchConfiguration: { _ in false },
-            traceSource: { _, _, _, _ in
+            traceSource: { _, _, _, _, _ in
                 traceCalls += 1
                 return SourceTraceResult(status: .confirmed)
             }
@@ -214,7 +559,7 @@ final class AddQuestionViewModelTests: XCTestCase {
             recognizeText: { _ in "OCR" },
             structureQuestion: { [self] _, _ in result(stem: "这段文字意在说明什么？") },
             hasSearchConfiguration: { _ in true },
-            traceSource: { _, _, _, _ in
+            traceSource: { _, _, _, _, _ in
                 traceCalls += 1
                 return SourceTraceResult(status: .confirmed)
             }
@@ -233,7 +578,7 @@ final class AddQuestionViewModelTests: XCTestCase {
             recognizeText: { _ in "OCR" },
             structureQuestion: { [self] _, _ in clozeResult() },
             hasSearchConfiguration: { _ in true },
-            traceSource: { _, _, _, _ in
+            traceSource: { _, _, _, _, _ in
                 traceCalls += 1
                 return SourceTraceResult(status: .confirmed)
             }
@@ -253,7 +598,7 @@ final class AddQuestionViewModelTests: XCTestCase {
             recognizeText: { _ in "OCR" },
             structureQuestion: { [self] _, _ in clozeResult() },
             hasSearchConfiguration: { _ in true },
-            traceSource: { _, _, _, _ in throw TraceFailure() }
+            traceSource: { _, _, _, _, _ in throw TraceFailure() }
         )
         vm.addImages([PlatformImage()])
 
@@ -262,5 +607,47 @@ final class AddQuestionViewModelTests: XCTestCase {
         XCTAssertEqual(vm.drafts[0].recognitionState, .recognized)
         XCTAssertEqual(vm.drafts[0].sourceTraceResult.status, .failed)
         XCTAssertNotNil(vm.makeRecordsForSaving())
+    }
+}
+
+private actor AnalysisGate {
+    private var isOpen = false
+    private var continuations: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { continuations.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        let pending = continuations
+        continuations.removeAll()
+        pending.forEach { $0.resume() }
+    }
+}
+
+private actor AnalysisCompletionProbe {
+    private(set) var isCompleted = false
+
+    func markCompleted() {
+        isCompleted = true
+    }
+}
+
+private final class AnalysisKeychainStub: KeychainStoring {
+    private var storage: [String: String] = [:]
+
+    func save(_ value: String, for key: String) -> Bool {
+        storage[key] = value
+        return true
+    }
+
+    func load(_ key: String) -> String? {
+        storage[key]
+    }
+
+    func delete(_ key: String) -> Bool {
+        storage.removeValue(forKey: key) != nil
     }
 }

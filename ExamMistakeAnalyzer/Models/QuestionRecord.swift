@@ -214,6 +214,18 @@ extension QuestionRecord {
         return result.filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
+    /// 正确答案对应选项正文（用于溯源还原填空）；未填写时为 nil。
+    var correctOptionText: String? {
+        let key = correctAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return nil }
+        let upper = key.uppercased()
+        if let match = options.first(where: { $0.label == upper }) {
+            let text = match.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? nil : text
+        }
+        return key
+    }
+
     var hasAIAnalysis: Bool {
         !aiAnalysis.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
         !thinkingBug.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

@@ -6,6 +6,7 @@ struct ExamMistakeAnalyzerApp: App {
     @StateObject private var settings: AppSettings
     @StateObject private var navigation = AppNavigationState()
     @StateObject private var composition: AppComposition
+    @StateObject private var pendingAnalysisVM = AddQuestionViewModel()
 
     init() {
         let settings = AppSettings()
@@ -63,7 +64,7 @@ struct ExamMistakeAnalyzerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(pendingAnalysisVM: pendingAnalysisVM)
                 .environmentObject(settings)
                 .environmentObject(navigation)
                 .environmentObject(composition)
@@ -82,6 +83,8 @@ struct ExamMistakeAnalyzerApp: App {
 
 /// 按平台分发根视图：iOS 用 TabView，macOS 用 NavigationSplitView。
 private struct RootView: View {
+    @ObservedObject var pendingAnalysisVM: AddQuestionViewModel
+    @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var composition: AppComposition
     @Environment(\.colorScheme) private var systemScheme
@@ -112,6 +115,20 @@ private struct RootView: View {
             composition.flags.softTheme
                 ? settings.themePreference.colorScheme
                 : (settings.themePreference == .softDark ? nil : settings.themePreference.colorScheme)
+        )
+        .onAppear(perform: resumePendingAnalysisIfNeeded)
+        .onChange(of: settings.hasAPIKey) { _, hasAPIKey in
+            if hasAPIKey {
+                resumePendingAnalysisIfNeeded()
+            }
+        }
+    }
+
+    private func resumePendingAnalysisIfNeeded() {
+        pendingAnalysisVM.configure(from: composition)
+        pendingAnalysisVM.resumePendingJobs(
+            storage: StorageService(context: modelContext),
+            settings: settings
         )
     }
 }

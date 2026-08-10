@@ -30,15 +30,21 @@ final class SourceTraceEngineTests: XCTestCase {
         ))
     }
 
-    func testQueriesContainAtMostThreeDistinctQuotedPassages() {
+    func testQueriesContainAtMostThreeDistinctDecoratedPassages() {
         let queries = SourceTraceEngine.queries(for: clozeStem)
 
         XCTAssertFalse(queries.isEmpty)
-        XCTAssertLessThanOrEqual(queries.count, 3)
+        XCTAssertLessThanOrEqual(queries.count, SourceTracingService.maxSearchQueries)
         XCTAssertEqual(Set(queries).count, queries.count)
-        XCTAssertTrue(queries.allSatisfy { $0.hasPrefix("\"") && $0.hasSuffix("\"") })
+        XCTAssertTrue(queries.allSatisfy { $0.contains("\"") })
+        XCTAssertTrue(queries.allSatisfy { $0.contains("-题库") })
         XCTAssertTrue(queries.allSatisfy { !$0.contains("依次填入") })
+        // 序列应覆盖主查询；补搜侧至少有媒体加权或 site
+        XCTAssertTrue(
+            queries.contains(where: { $0.contains("人民日报") || $0.contains("site:") })
+        )
     }
+
 
     func testNormalizedURLRemovesTrackingAndFragment() {
         XCTAssertEqual(

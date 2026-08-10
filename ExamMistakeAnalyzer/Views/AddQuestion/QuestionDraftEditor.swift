@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 单题校对编辑器。由窄屏校对步骤和宽屏分栏共同复用。
+/// 单题题干校对编辑器。作答信息在独立页面完成。
 struct QuestionDraftEditor: View {
     @ObservedObject var draft: QuestionDraft
     @Environment(\.appTheme) private var theme
@@ -8,7 +8,6 @@ struct QuestionDraftEditor: View {
     let retry: () -> Void
 
     @State private var newTag = ""
-    private let answerOptions = ["A", "B", "C", "D", "E"]
 
     var body: some View {
         Form {
@@ -49,29 +48,6 @@ struct QuestionDraftEditor: View {
                 Stepper("难度：\(draft.difficulty) 星", value: $draft.difficulty, in: 1...5)
             }
 
-            if draft.sourceTraceResult.status != .notApplicable,
-               draft.sourceTraceResult.status != .pending {
-                Section("文章来源溯源") {
-                    sourceTraceStatus
-                }
-            }
-
-            Section("作答信息") {
-                Text("正确答案")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                AnswerOptionPicker(options: answerOptions, selection: $draft.correctAnswer, tint: .green)
-                Text("我的错误答案")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                AnswerOptionPicker(options: answerOptions, selection: $draft.userAnswer, tint: .red)
-                Text("当时为什么选这个答案")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextEditor(text: $draft.userReason)
-                    .frame(minHeight: 60)
-            }
-
             Section("标签") {
                 if !draft.tags.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -94,34 +70,6 @@ struct QuestionDraftEditor: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .background(theme.background)
-    }
-
-    @ViewBuilder
-    private var sourceTraceStatus: some View {
-        switch draft.sourceTraceResult.status {
-        case .tracing:
-            HStack {
-                ProgressView()
-                Text("正在搜索并核验原始发表页…")
-            }
-        case .confirmed:
-            Label("已找到：\(draft.sourceTraceResult.sourceTitle)", systemImage: "checkmark.seal.fill")
-                .foregroundStyle(.green)
-            Text(draft.sourceTraceResult.sourceSiteName)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        case .unconfirmed:
-            Label("暂未找到证据充分的原始发表页", systemImage: "questionmark.circle")
-                .foregroundStyle(.orange)
-        case .missingConfiguration:
-            Label("未配置搜索服务，保存后可在详情页重试", systemImage: "key")
-                .foregroundStyle(.orange)
-        case .failed:
-            Label("溯源失败，不影响保存", systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
-        case .pending, .notApplicable:
-            EmptyView()
-        }
     }
 
     @ViewBuilder

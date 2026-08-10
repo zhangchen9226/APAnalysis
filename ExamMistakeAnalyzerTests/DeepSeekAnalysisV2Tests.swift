@@ -10,13 +10,13 @@ final class DeepSeekAnalysisV2Tests: XCTestCase {
 
     func testOrdinaryAnalysisRequestHasTokenLimitAndJSONFormat() throws {
         let request = try DeepSeekService.makeAnalysisV2Request(input: .apiFixture(type: .yuyan), mode: .core)
-        XCTAssertEqual(request.maxTokens, 1_000)
+        XCTAssertEqual(request.maxTokens, 700)
         XCTAssertEqual(request.responseFormat.type, "json_object")
     }
 
     func testQuantityDetailsRequestUsesHigherTokenLimit() throws {
         let request = try DeepSeekService.makeAnalysisV2Request(input: .apiFixture(type: .shuliang), mode: .details)
-        XCTAssertEqual(request.maxTokens, 1_400)
+        XCTAssertEqual(request.maxTokens, 1_100)
     }
 
     func testRepairRunsAtTemperatureZero() throws {

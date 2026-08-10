@@ -63,4 +63,83 @@ struct AIAnalysisResult: Codable, Equatable {
         self.optionAnalysis = optionAnalysis
         self.examTip = examTip
     }
+
+    /// 长度裁剪 + 跨字段近重复收敛，保证详情页可扫读。
+    func compacted() -> AIAnalysisResult {
+        var result = self
+        result.errorType = Self.clip(errorType, maxChars: 20)
+        result.thinkingBug = Self.clip(thinkingBug, maxChars: 48)
+        result.knowledgePoint = Self.clip(knowledgePoint, maxChars: 36)
+        result.whyUserAnswerIsWrong = Self.clip(whyUserAnswerIsWrong, maxChars: 100)
+        result.whyCorrectAnswerIsRight = Self.clip(whyCorrectAnswerIsRight, maxChars: 90)
+        result.solutionWalkthrough = Self.clip(solutionWalkthrough, maxChars: 280)
+        result.optionAnalysis = Self.clip(optionAnalysis, maxChars: 220)
+        result.improvementSuggestion = Self.clip(improvementSuggestion, maxChars: 48)
+        result.similarTrap = Self.clip(similarTrap, maxChars: 48)
+        result.examTip = Self.normalizeEmptyTip(Self.clip(examTip, maxChars: 40))
+        result.nextPracticeAdvice = Self.clip(nextPracticeAdvice, maxChars: 40)
+
+        // 思维漏洞若与「为什么错」高度重合，只保留更短的一句
+        if Self.isNearDuplicate(result.thinkingBug, result.whyUserAnswerIsWrong) {
+            result.thinkingBug = Self.firstSentence(result.thinkingBug, maxChars: 36)
+        }
+        if Self.isNearDuplicate(result.similarTrap, result.whyUserAnswerIsWrong)
+            || Self.isNearDuplicate(result.similarTrap, result.thinkingBug) {
+            result.similarTrap = Self.firstSentence(result.similarTrap, maxChars: 36)
+            if Self.isNearDuplicate(result.similarTrap, result.whyUserAnswerIsWrong) {
+                result.similarTrap = ""
+            }
+        }
+        if Self.isNearDuplicate(result.whyCorrectAnswerIsRight, result.whyUserAnswerIsWrong) {
+            result.whyCorrectAnswerIsRight = Self.firstSentence(result.whyCorrectAnswerIsRight, maxChars: 60)
+        }
+        if Self.isNearDuplicate(result.improvementSuggestion, result.nextPracticeAdvice) {
+            result.nextPracticeAdvice = ""
+        }
+        return result
+    }
+
+    private static func clip(_ text: String, maxChars: Int) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        // 折叠多余空白
+        let collapsed = trimmed
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        if Array(collapsed).count <= maxChars { return collapsed }
+        let prefix = String(Array(collapsed).prefix(maxChars))
+        // 尽量在句号/分号处截断
+        if let idx = prefix.lastIndex(where: { "。；;！？!?,，".contains($0) }),
+           idx > prefix.startIndex {
+            return String(prefix[...idx]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return prefix.trimmingCharacters(in: .whitespacesAndNewlines) + "…"
+    }
+
+    private static func firstSentence(_ text: String, maxChars: Int) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        let delimiters = CharacterSet(charactersIn: "。！？；!?;")
+        let first = trimmed.components(separatedBy: delimiters)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first(where: { !$0.isEmpty }) ?? trimmed
+        return clip(first, maxChars: maxChars)
+    }
+
+    private static func normalizeEmptyTip(_ text: String) -> String {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty || t == "无" || t == "无。" || t == "暂无" { return "" }
+        return t
+    }
+
+    private static func isNearDuplicate(_ a: String, _ b: String) -> Bool {
+        let left = AnalysisNormalizer.normalized(a)
+        let right = AnalysisNormalizer.normalized(b)
+        guard !left.isEmpty, !right.isEmpty else { return false }
+        if left == right { return true }
+        if left.count >= 8, right.contains(left) { return true }
+        if right.count >= 8, left.contains(right) { return true }
+        return AnalysisNormalizer.jaccardSimilarity(left, right) >= 0.72
+    }
 }

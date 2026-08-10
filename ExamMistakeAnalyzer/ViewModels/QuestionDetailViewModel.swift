@@ -36,8 +36,8 @@ final class QuestionDetailViewModel: ObservableObject {
     @Published var sourceTraceV2State: SourceTraceCoordinator.PresentationState = .idle
 
     typealias HasSearchConfiguration = (AppSettings) -> Bool
-    typealias TraceSource = (String, [String], QuestionSubtype?, AppSettings) async throws -> SourceTraceResult
-    typealias LegacyAnalyzer = (QuestionRecord, AppSettings) async throws -> (AIAnalysisResult, String)
+    typealias TraceSource = (String, [String], QuestionSubtype?, String?, AppSettings) async throws -> SourceTraceResult
+    typealias LegacyAnalyzer = @MainActor (QuestionRecord, AppSettings) async throws -> (AIAnalysisResult, String)
 
     private let hasSearchConfiguration: HasSearchConfiguration
     private let traceSource: TraceSource
@@ -59,11 +59,12 @@ final class QuestionDetailViewModel: ObservableObject {
         analysisMode: AppComposition.AnalysisMode = .legacy,
         featureFlags: FeatureFlags = FeatureFlags(),
         hasSearchConfiguration: @escaping HasSearchConfiguration = { $0.hasBaiduSearchAPIKey },
-        traceSource: @escaping TraceSource = { stem, options, subtype, settings in
+        traceSource: @escaping TraceSource = { stem, options, subtype, correctOption, settings in
             try await settings.makeSourceTracingService().trace(
                 stem: stem,
                 options: options,
-                aiSubtype: subtype
+                aiSubtype: subtype,
+                correctOption: correctOption
             )
         },
         legacyAnalyzer: @escaping LegacyAnalyzer = { record, settings in
@@ -305,7 +306,13 @@ final class QuestionDetailViewModel: ObservableObject {
         errorMessage = nil
         defer { isTracingSource = false }
         do {
-            let result = try await traceSource(record.questionStem, options, subtype, settings)
+            let result = try await traceSource(
+                record.questionStem,
+                options,
+                subtype,
+                record.correctOptionText,
+                settings
+            )
             record.applySourceTrace(result)
             guard storage.save() else {
                 errorMessage = "溯源结果保存失败，请重试。"

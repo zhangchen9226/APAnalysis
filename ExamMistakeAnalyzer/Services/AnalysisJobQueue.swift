@@ -77,9 +77,9 @@ actor AnalysisJobQueue {
                 await worker(next)
             }
             running[next] = task
-            Task { [weak self] in
+            Task { [self] in
                 _ = await task.value
-                await self?.finish(next)
+                await finish(next)
             }
         }
         notifyIfIdle()

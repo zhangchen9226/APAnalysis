@@ -36,7 +36,7 @@ final class QuestionDetailSourceTraceTests: XCTestCase {
         )
         let vm = QuestionDetailViewModel(
             hasSearchConfiguration: { _ in true },
-            traceSource: { _, _, _, _ in expected }
+            traceSource: { _, _, _, _, _ in expected }
         )
         let record = clozeRecord()
         let storage = try storage()
@@ -61,7 +61,7 @@ final class QuestionDetailSourceTraceTests: XCTestCase {
         )
         let vm = QuestionDetailViewModel(
             hasSearchConfiguration: { _ in true },
-            traceSource: { _, _, _, _ in throw TraceFailure() }
+            traceSource: { _, _, _, _, _ in throw TraceFailure() }
         )
         let record = clozeRecord()
         record.applySourceTrace(previous)
@@ -78,7 +78,7 @@ final class QuestionDetailSourceTraceTests: XCTestCase {
         let previous = record.sourceTraceResult
         let vm = QuestionDetailViewModel(
             hasSearchConfiguration: { _ in false },
-            traceSource: { _, _, _, _ in
+            traceSource: { _, _, _, _, _ in
                 XCTFail("Should not trace without configuration")
                 return SourceTraceResult(status: .confirmed)
             }
@@ -100,7 +100,7 @@ final class QuestionDetailSourceTraceTests: XCTestCase {
         )
         let vm = QuestionDetailViewModel(
             hasSearchConfiguration: { _ in true },
-            traceSource: { _, _, subtype, _ in
+            traceSource: { _, _, subtype, _, _ in
                 receivedSubtype = subtype
                 return expected
             }

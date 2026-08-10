@@ -50,6 +50,7 @@ protocol AnalysisV2Client {
 
 /// V1 分析服务（功能开关关闭时使用）。
 final class LegacyAnalysisService: QuestionAnalysisProviding {
+    @MainActor
     func analyze(record: QuestionRecord, settings: AppSettings) async throws -> (AIAnalysisResult, String) {
         try await settings.makeDeepSeekService().analyzeQuestion(record: record)
     }

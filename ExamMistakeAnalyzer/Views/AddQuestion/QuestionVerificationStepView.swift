@@ -1,7 +1,6 @@
 import SwiftUI
-import SwiftData
 
-/// 第二步：校对。导入内容折叠成 44–56pt 摘要，编辑器占满剩余高度。
+/// 可选的题目校对页，只处理 OCR、题干、选项与标签。
 struct QuestionVerificationStepView: View {
     @ObservedObject var vm: AddQuestionViewModel
     @EnvironmentObject private var settings: AppSettings
@@ -34,18 +33,14 @@ struct QuestionVerificationStepView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Button("完成") { dismissKeyboard() }
-                Spacer()
-                Button("上一题") { vm.goToPreviousDraft() }
-                Button("下一题") { vm.goToNextDraft() }
             }
         }
         #endif
     }
 
-    /// 44–56pt 的折叠摘要 + 进度 + 直达保存。
     private var header: some View {
         HStack(spacing: 12) {
-            Text("添加错题")
+            Text("校对题目")
                 .font(.headline)
                 .accessibilityIdentifier("capture.title")
             Spacer()
@@ -53,9 +48,9 @@ struct QuestionVerificationStepView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Button {
-                vm.goToSaveStep()
+                vm.returnToAnswer(at: index)
             } label: {
-                Text("保存")
+                Text("返回作答")
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("capture.saveStep")
@@ -65,28 +60,14 @@ struct QuestionVerificationStepView: View {
     }
 
     private var bottomBar: some View {
-        HStack {
-            Button {
-                vm.goToPreviousDraft()
-            } label: {
-                Label("上一题", systemImage: "chevron.left")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("capture.previous")
-
-            Button {
-                vm.goToNextDraft()
-            } label: {
-                Label(
-                    vm.drafts.indices.last == index ? "保存" : "下一题",
-                    systemImage: "chevron.right"
-                )
+        Button {
+            vm.returnToAnswer(at: index)
+        } label: {
+            Label("完成校对，返回作答", systemImage: "checkmark")
                 .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier("capture.next")
         }
+        .buttonStyle(.borderedProminent)
+        .accessibilityIdentifier("capture.verificationDone")
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.bar)

@@ -51,6 +51,7 @@ final class DeepSeekService {
 
     /// 分析一条错题。返回结构化结果；若 JSON 解析失败，错误信息中带回原始文本由调用方决定如何保存。
     /// - Returns: (结构化结果, AI 返回的原始文本)
+    @MainActor
     func analyzeQuestion(record: QuestionRecord) async throws -> (result: AIAnalysisResult, rawText: String) {
         guard !apiKey.trimmingCharacters(in: .whitespaces).isEmpty else {
             throw DeepSeekError.missingAPIKey
@@ -65,8 +66,9 @@ final class DeepSeekService {
                 .init(role: "system", content: PromptBuilder.systemPrompt),
                 .init(role: "user", content: PromptBuilder.userPrompt(for: record))
             ],
-            temperature: 0.2,
-            response_format: .init(type: "json_object")
+            temperature: 0.15,
+            response_format: .init(type: "json_object"),
+            max_tokens: 900
         )
 
         var request = URLRequest(url: url)
@@ -93,7 +95,9 @@ final class DeepSeekService {
         }
 
         // 容错解析：先尝试 JSON，失败则返回空结构 + 原文（调用方将原文保存为 aiAnalysis）
-        let result = Self.parseJSON(from: content) ?? AIAnalysisResult()
+        let parsed = Self.parseJSON(from: content) ?? AIAnalysisResult()
+        // 长度裁剪 + 跨字段近重复收敛，避免模型偶发又长又绕
+        let result = parsed.compacted()
         return (result, content)
     }
 
@@ -441,15 +445,15 @@ final class DeepSeekService {
         let maxTokens: Int
         switch mode {
         case .core:
-            maxTokens = 1_000
+            maxTokens = 700
         case .details:
-            maxTokens = (input.questionType == .shuliang || input.questionType == .ziliao) ? 1_400 : 1_200
+            maxTokens = (input.questionType == .shuliang || input.questionType == .ziliao) ? 1_100 : 900
         case .repair:
-            maxTokens = maxTokensOverride ?? 1_000
+            maxTokens = maxTokensOverride ?? 700
         }
         return DeepSeekAnalysisV2Request(
             maxTokens: maxTokens,
-            temperature: mode == .repair ? 0 : 0.2,
+            temperature: mode == .repair ? 0 : 0.15,
             responseFormat: .init(type: "json_object"),
             systemPrompt: PromptBuilder.analysisV2SystemPrompt(mode: mode),
             userPrompt: PromptBuilder.analysisV2(

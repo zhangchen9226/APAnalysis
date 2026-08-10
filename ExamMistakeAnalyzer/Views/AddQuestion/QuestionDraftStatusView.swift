@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 单题状态：识别 / 溯源 / AI 分析独立展示，只对有效题提供重试与取消。
+/// 单题前台状态：只展示当前可操作的识别和 AI 分析状态。
 struct QuestionDraftStatusView: View {
     @ObservedObject var draft: QuestionDraft
     let onRetryRecognition: () -> Void
@@ -10,7 +10,6 @@ struct QuestionDraftStatusView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             recognitionRow
-            sourceRow
             analysisRow
         }
         .font(.caption)
@@ -26,15 +25,6 @@ struct QuestionDraftStatusView: View {
             if case .failed = draft.recognitionState, draft.validity == .valid {
                 Button("重试识别", action: onRetryRecognition)
             }
-        }
-    }
-
-    private var sourceRow: some View {
-        HStack {
-            Image(systemName: "doc.text.magnifyingglass")
-                .foregroundStyle(sourceColor)
-            Text(sourceText)
-                .foregroundStyle(.secondary)
         }
     }
 
@@ -67,18 +57,6 @@ struct QuestionDraftStatusView: View {
         }
     }
 
-    private var sourceText: String {
-        switch draft.sourceTraceResult.status {
-        case .notApplicable: "溯源：不适用"
-        case .pending: "溯源：等待中"
-        case .tracing: "溯源：进行中"
-        case .confirmed: "溯源：已核验"
-        case .unconfirmed: "溯源：证据不足"
-        case .missingConfiguration: "溯源：未配置"
-        case .failed: "溯源：失败"
-        }
-    }
-
     private var analysisText: String {
         switch draft.analysisJobState {
         case .none: "分析：未开始"
@@ -107,15 +85,6 @@ struct QuestionDraftStatusView: View {
         case .failed: .red
         case .queued, .running: .blue
         case .cancelled: .gray
-        default: .secondary
-        }
-    }
-
-    private var sourceColor: Color {
-        switch draft.sourceTraceResult.status {
-        case .confirmed: .green
-        case .failed: .red
-        case .unconfirmed: .orange
         default: .secondary
         }
     }

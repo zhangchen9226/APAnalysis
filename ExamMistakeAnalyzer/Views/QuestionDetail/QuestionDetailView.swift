@@ -15,6 +15,10 @@ struct QuestionDetailView: View {
     @State private var showEdit = false
     @State private var showDeleteConfirm = false
     @State private var didConfigure = false
+    /// V1 分析详情默认收起，首屏只看错因核心。
+    @State private var expandV1Solution = false
+    @State private var expandV1Options = false
+    @State private var expandV1Advice = false
 
     private var storage: StorageService { StorageService(context: modelContext) }
 
@@ -367,23 +371,7 @@ struct QuestionDetailView: View {
                 if composition.analysisMode == .v2, let v2 = record.analysisV2 {
                     v2AnalysisCard(v2)
                 } else if hasStructured {
-                    InfoBlock(title: "错误类型", systemImage: "exclamationmark.triangle", content: record.errorType, tint: .red)
-                    InfoBlock(title: "思维漏洞", systemImage: "brain.head.profile", content: record.thinkingBug, tint: .orange)
-                    InfoBlock(title: "涉及知识点", systemImage: "book", content: record.knowledgePoint, tint: .blue)
-                    if !record.solutionWalkthrough.isEmpty {
-                        InfoBlock(title: "正确解题步骤", systemImage: "list.number", content: record.solutionWalkthrough, tint: .cyan)
-                    }
-                    if !record.optionAnalysis.isEmpty {
-                        InfoBlock(title: "逐选项分析", systemImage: "checklist", content: record.optionAnalysis, tint: .purple)
-                    }
-                    InfoBlock(title: "正确答案为什么对", systemImage: "checkmark.circle", content: record.whyCorrectAnswerIsRight, tint: .green)
-                    InfoBlock(title: "我的答案为什么错", systemImage: "xmark.circle", content: record.whyUserAnswerIsWrong, tint: .red)
-                    InfoBlock(title: "改进建议", systemImage: "lightbulb", content: record.improvementSuggestion, tint: .teal)
-                    InfoBlock(title: "类似陷阱提醒", systemImage: "exclamationmark.shield", content: record.similarTrap, tint: .pink)
-                    if !record.examTip.isEmpty {
-                        InfoBlock(title: "应试技巧", systemImage: "bolt.fill", content: record.examTip, tint: .yellow)
-                    }
-                    InfoBlock(title: "后续训练建议", systemImage: "figure.run", content: record.nextPracticeAdvice, tint: .indigo)
+                    v1AnalysisCard
                 } else {
                     Text(record.aiAnalysis)
                         .font(.callout)
@@ -408,6 +396,124 @@ struct QuestionDetailView: View {
                             }
                         }
                         .buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
+    }
+
+    /// V1：首屏只放错因核心，步骤/选项/建议默认折叠。
+    private var v1AnalysisCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !record.errorType.isEmpty {
+                Text(record.errorType)
+                    .font(.caption2.weight(.medium))
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(Color.red.opacity(0.12))
+                    .foregroundStyle(Color.red)
+                    .clipShape(Capsule())
+            }
+
+            if !record.thinkingBug.isEmpty {
+                Text(record.thinkingBug)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !record.whyUserAnswerIsWrong.isEmpty {
+                InfoBlock(
+                    title: "我为什么错",
+                    systemImage: "xmark.circle",
+                    content: record.whyUserAnswerIsWrong,
+                    tint: .red
+                )
+            }
+
+            if !record.whyCorrectAnswerIsRight.isEmpty {
+                InfoBlock(
+                    title: "正确项依据",
+                    systemImage: "checkmark.circle",
+                    content: record.whyCorrectAnswerIsRight,
+                    tint: .green
+                )
+            }
+
+            if !record.knowledgePoint.isEmpty {
+                Label(record.knowledgePoint, systemImage: "book")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if !record.solutionWalkthrough.isEmpty {
+                ExpandableAnalysisSection(
+                    title: "解题步骤",
+                    systemImage: "list.number",
+                    identifier: "analysis.v1.solution",
+                    isExpanded: $expandV1Solution
+                ) {
+                    Text(record.solutionWalkthrough)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if !record.optionAnalysis.isEmpty {
+                ExpandableAnalysisSection(
+                    title: "选项点评",
+                    systemImage: "checklist",
+                    identifier: "analysis.v1.options",
+                    isExpanded: $expandV1Options
+                ) {
+                    Text(record.optionAnalysis)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            let hasAdvice = !record.improvementSuggestion.isEmpty
+                || !record.similarTrap.isEmpty
+                || !record.examTip.isEmpty
+                || !record.nextPracticeAdvice.isEmpty
+            if hasAdvice {
+                ExpandableAnalysisSection(
+                    title: "习惯与训练",
+                    systemImage: "lightbulb",
+                    identifier: "analysis.v1.advice",
+                    isExpanded: $expandV1Advice
+                ) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if !record.improvementSuggestion.isEmpty {
+                            InfoBlock(
+                                title: "改进建议",
+                                systemImage: "arrow.triangle.2.circlepath",
+                                content: record.improvementSuggestion,
+                                tint: .teal
+                            )
+                        }
+                        if !record.similarTrap.isEmpty {
+                            InfoBlock(
+                                title: "陷阱提醒",
+                                systemImage: "exclamationmark.shield",
+                                content: record.similarTrap,
+                                tint: .pink
+                            )
+                        }
+                        if !record.examTip.isEmpty {
+                            InfoBlock(
+                                title: "考场提示",
+                                systemImage: "bolt.fill",
+                                content: record.examTip,
+                                tint: .orange
+                            )
+                        }
+                        if !record.nextPracticeAdvice.isEmpty {
+                            InfoBlock(
+                                title: "练什么",
+                                systemImage: "figure.run",
+                                content: record.nextPracticeAdvice,
+                                tint: .indigo
+                            )
+                        }
                     }
                 }
             }

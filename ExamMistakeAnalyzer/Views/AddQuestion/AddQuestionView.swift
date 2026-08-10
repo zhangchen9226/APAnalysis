@@ -1,12 +1,10 @@
 import SwiftUI
-import SwiftData
 import PhotosUI
 
-/// 录题入口：`captureFlowV2` 开启时用三步向导；关闭时用单页批量流（遗留布局）。
+/// 录题入口：所有设备统一使用聚焦式分步流程，避免把导入、编辑与保存挤在同一页。
 struct AddQuestionView: View {
-    @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var composition: AppComposition
 
@@ -15,35 +13,54 @@ struct AddQuestionView: View {
     @State private var showCamera = false
     @State private var cameraImage: PlatformImage?
     @State private var didLoadFixture = false
-    @State private var draftSelection: Int?
     @State private var didConfigure = false
-
-    private var storage: StorageService { StorageService(context: modelContext) }
-    private var useWizard: Bool { composition.capturePresentation == .wizard }
+    @State private var didRestoreDraft = false
+    @State private var showCancelConfirmation = false
 
     var body: some View {
-        #if os(macOS)
-        content
-            .frame(minWidth: 720, idealWidth: 860, minHeight: 700, idealHeight: 820)
-            .onAppear(perform: bootstrap)
-        #else
-        NavigationStack {
+        Group {
+            #if os(macOS)
             content
+                .frame(minWidth: 720, idealWidth: 860, minHeight: 700, idealHeight: 820)
+            #else
+            NavigationStack {
+                content
+            }
+            .sheet(isPresented: $showCamera) {
+                CameraPicker(image: $cameraImage)
+                    .ignoresSafeArea()
+            }
+            .onChange(of: cameraImage) { _, image in
+                guard let image else { return }
+                appendImages([image])
+                cameraImage = nil
+            }
+            #endif
         }
         .onAppear(perform: bootstrap)
-        .sheet(isPresented: $showCamera) {
-            CameraPicker(image: $cameraImage)
-                .ignoresSafeArea()
-        }
-        .onChange(of: cameraImage) { _, image in
-            guard let image else { return }
-            appendImages([image])
-            cameraImage = nil
-        }
         .onChange(of: photoItems) { _, items in
             Task { await loadPhotos(items) }
         }
-        #endif
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                _ = vm.persistCaptureDraftImmediately()
+            }
+        }
+        .interactiveDismissDisabled(!vm.drafts.isEmpty)
+        .alert("保留本次录题？", isPresented: $showCancelConfirmation) {
+            Button("保存草稿并退出") {
+                if vm.persistCaptureDraftImmediately() {
+                    dismiss()
+                }
+            }
+            Button("放弃并退出", role: .destructive) {
+                vm.discardCaptureDraft()
+                dismiss()
+            }
+            Button("继续填写", role: .cancel) {}
+        } message: {
+            Text("当前图片、识别结果和作答内容都可以保存为草稿，下次进入会自动恢复。")
+        }
     }
 
     private func bootstrap() {
@@ -51,63 +68,23 @@ struct AddQuestionView: View {
             didConfigure = true
             vm.configure(from: composition)
         }
-        loadUITestFixtureIfNeeded()
+        guard !didRestoreDraft else { return }
+        didRestoreDraft = true
+        vm.enableDraftPersistence()
+        if loadUITestFixtureIfNeeded() { return }
+        if vm.restoreCaptureDraft(),
+           vm.hasPendingRecognitionAfterRestore,
+           settings.hasAPIKey {
+            Task { await vm.recognizeAll(settings: settings) }
+        }
     }
 
     @ViewBuilder
     private var content: some View {
-        if useWizard {
-            #if os(macOS)
-            splitContent
-            #else
-            if horizontalSizeClass == .regular {
-                splitContent
-            } else {
-                wizardContent
-            }
-            #endif
-        } else {
-            legacyBatchContent
-        }
+        wizardContent
     }
 
-    // MARK: - 遗留单页批量流（captureFlowV2 = false）
-
-    private var legacyBatchContent: some View {
-        VStack(spacing: 0) {
-            QuestionImportStepView(
-                vm: vm,
-                photoItems: $photoItems,
-                onCamera: { showCamera = true },
-                onPickFiles: pickFiles,
-                onPaste: pasteImages
-            )
-            .frame(maxHeight: 220)
-            Divider()
-            if let selected = draftSelection, vm.drafts.indices.contains(selected) {
-                QuestionVerificationStepView(vm: vm, index: selected)
-            } else if !vm.drafts.isEmpty {
-                QuestionVerificationStepView(vm: vm, index: 0)
-                    .onAppear { draftSelection = 0 }
-            } else {
-                ContentUnavailableView("添加图片", systemImage: "photo.on.rectangle.angled", description: Text("选择或粘贴题目截图后开始识别"))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            Divider()
-            QuestionSaveStepView(vm: vm, compact: true)
-                .padding()
-        }
-        .navigationTitle("批量添加错题")
-        .inlineNavigationTitle()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("取消") { dismiss() }
-            }
-        }
-        .accessibilityIdentifier("capture.legacyBatch")
-    }
-
-    // MARK: - 窄屏三步向导（全屏，无嵌套 ScrollView + Form）
+    // MARK: - 聚焦式分步流程
 
     private var wizardContent: some View {
         Group {
@@ -120,6 +97,8 @@ struct AddQuestionView: View {
                     onPickFiles: pickFiles,
                     onPaste: pasteImages
                 )
+            case .answer(let index):
+                QuestionAnswerStepView(vm: vm, index: index)
             case .verify(let index):
                 QuestionVerificationStepView(vm: vm, index: index)
             case .save:
@@ -130,69 +109,7 @@ struct AddQuestionView: View {
         .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("取消") { dismiss() }
-            }
-        }
-    }
-
-    // MARK: - 宽屏：左列表 + 右编辑器
-
-    private var splitContent: some View {
-        HStack(spacing: 0) {
-            List(selection: $draftSelection) {
-                ForEach(Array(vm.drafts.enumerated()), id: \.element.id) { index, draft in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("第 \(index + 1) 题")
-                        QuestionDraftStatusView(
-                            draft: draft,
-                            onRetryRecognition: {
-                                Task { await vm.recognize(draft: draft, settings: settings) }
-                            },
-                            onCancelAnalysis: { vm.cancelAnalysis(recordID: draft.id) },
-                            onRetryAnalysis: {}
-                        )
-                        .font(.caption2)
-                    }
-                    .tag(index)
-                }
-            }
-            .frame(width: 220)
-            .listStyle(.sidebar)
-
-            Divider()
-
-            if let selected = draftSelection, vm.drafts.indices.contains(selected) {
-                QuestionDraftEditor(
-                    draft: vm.drafts[selected],
-                    retryDisabled: vm.isRecognizingBatch || vm.isSaving
-                ) {
-                    Task { await vm.recognize(draft: vm.drafts[selected], settings: settings) }
-                }
-            } else {
-                QuestionImportStepView(
-                    vm: vm,
-                    photoItems: $photoItems,
-                    onCamera: { showCamera = true },
-                    onPickFiles: pickFiles,
-                    onPaste: pasteImages
-                )
-            }
-
-            Divider()
-
-            VStack(spacing: 12) {
-                Text("保存").font(.headline)
-                QuestionSaveStepView(vm: vm, compact: true)
-                Spacer()
-            }
-            .frame(width: 260)
-            .padding()
-        }
-        .navigationTitle("添加错题")
-        .inlineNavigationTitle()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("取消") { dismiss() }
+                Button("取消", action: requestCancellation)
             }
         }
     }
@@ -201,7 +118,9 @@ struct AddQuestionView: View {
 
     private func appendImages(_ images: [PlatformImage]) {
         guard !images.isEmpty else { return }
+        let firstNewIndex = vm.drafts.count
         vm.addImages(images)
+        vm.beginAnswering(at: firstNewIndex)
         guard settings.hasAPIKey else {
             vm.errorMessage = DeepSeekError.missingAPIKey.errorDescription
             return
@@ -247,18 +166,29 @@ struct AddQuestionView: View {
 
     // MARK: - UI 测试夹具
 
-    private func loadUITestFixtureIfNeeded() {
-        guard !didLoadFixture else { return }
+    @discardableResult
+    private func loadUITestFixtureIfNeeded() -> Bool {
+        guard !didLoadFixture else { return false }
         didLoadFixture = true
         let arguments = ProcessInfo.processInfo.arguments
         guard arguments.contains("-uiTesting"),
               let index = arguments.firstIndex(of: "-captureFixture"),
               arguments.count > index + 1,
               arguments[index + 1] == "mixed" else {
-            return
+            return false
         }
         #if DEBUG
         vm.loadCaptureFixtureMixed()
         #endif
+        return true
+    }
+
+    private func requestCancellation() {
+        guard !vm.drafts.isEmpty else {
+            dismiss()
+            return
+        }
+        _ = vm.persistCaptureDraftImmediately()
+        showCancelConfirmation = true
     }
 }

@@ -15,6 +15,9 @@ final class SourceTracingService {
     typealias Search = (String) async throws -> [SourceCandidate]
     typealias Assess = (String, [SourceCandidate]) async throws -> SourceAssessment
 
+    /// 单题搜索上限：精确主查询 + 至多两轮补搜。
+    static let maxSearchQueries = 3
+
     private let search: Search
     private let assess: Assess
 
@@ -33,7 +36,8 @@ final class SourceTracingService {
     func trace(
         stem: String,
         options: [String],
-        aiSubtype: QuestionSubtype?
+        aiSubtype: QuestionSubtype?,
+        correctOption: String? = nil
     ) async throws -> SourceTraceResult {
         guard SourceTraceEngine.isCloze(
             stem: stem,
@@ -43,29 +47,59 @@ final class SourceTracingService {
             return SourceTraceResult(status: .notApplicable, checkedAt: .now)
         }
 
-        // 第一轮：精确主查询；失败直接传播（此时无任何可用结果）
-        let primary = SourceQueryBuilder.primaryQuery(stem: stem)
+        // 第一轮：精确主查询（含负向词）；失败直接传播（此时无任何可用结果）
+        let primary = SourceQueryBuilder.primaryQuery(stem: stem, correctOption: correctOption)
         var candidates: [SourceCandidate] = []
         var queryRuns: [String] = [primary]
         candidates.append(contentsOf: try await search(primary))
 
-        // 覆盖不足时第二轮（恢复/稀有词查询；失败不丢弃已有结果）
-        let merged = SourceCandidateMerger.merge(candidates)
-        let bestCoverage = merged
-            .map { SourceEvidenceScorer.score(candidate: $0, against: stem).coverage }
-            .max() ?? 0
-        if bestCoverage < SourceEvidenceScorer.thresholds.minimumProbableCoverage,
-           let secondary = SourceQueryBuilder.secondaryQuery(stem: stem) {
-            queryRuns.append(secondary)
-            if let more = try? await search(secondary) {
-                candidates.append(contentsOf: more)
+        // 覆盖不足时第二轮：次片段 → 短锚点
+        if bestCoverage(of: candidates, against: stem) < SourceEvidenceScorer.thresholds.minimumProbableCoverage,
+           queryRuns.count < Self.maxSearchQueries {
+            let secondary = SourceQueryBuilder.secondaryQuery(stem: stem, correctOption: correctOption)
+                ?? SourceQueryBuilder.shortAnchorQuery(stem: stem, correctOption: correctOption)
+            if let secondary, !queryRuns.contains(secondary) {
+                queryRuns.append(secondary)
+                if let more = try? await search(secondary) {
+                    candidates.append(contentsOf: more)
+                }
             }
         }
 
-        // 页面/摘要暴露来源名后的归因查询
-        if queryRuns.count < 3,
-           let sourceName = detectedSourceName(in: candidates),
-           let attributed = SourceQueryBuilder.attributedSourceQuery(stem: stem, sourceName: sourceName) {
+        // 第三轮：归因来源名 → 媒体加权 → 主流域 site:
+        if queryRuns.count < Self.maxSearchQueries,
+           bestCoverage(of: candidates, against: stem) < SourceEvidenceScorer.thresholds.minimumProbableCoverage {
+            let third: String?
+            if let sourceName = detectedSourceName(in: candidates),
+               let attributed = SourceQueryBuilder.attributedSourceQuery(
+                stem: stem,
+                sourceName: sourceName,
+                correctOption: correctOption
+               ) {
+                third = attributed
+            } else if let boost = SourceQueryBuilder.mediaBoostQuery(
+                stem: stem,
+                correctOption: correctOption
+            ) {
+                third = boost
+            } else {
+                third = SourceQueryBuilder.mediaSiteQuery(stem: stem, correctOption: correctOption)
+            }
+            if let third, !queryRuns.contains(third) {
+                queryRuns.append(third)
+                if let more = try? await search(third) {
+                    candidates.append(contentsOf: more)
+                }
+            }
+        } else if queryRuns.count < Self.maxSearchQueries,
+                  let sourceName = detectedSourceName(in: candidates),
+                  let attributed = SourceQueryBuilder.attributedSourceQuery(
+                    stem: stem,
+                    sourceName: sourceName,
+                    correctOption: correctOption
+                  ),
+                  !queryRuns.contains(attributed) {
+            // 覆盖已够时仍做一轮归因：snippet 暴露“来源：X”有助于上溯首发
             queryRuns.append(attributed)
             if let more = try? await search(attributed) {
                 candidates.append(contentsOf: more)
@@ -91,6 +125,13 @@ final class SourceTracingService {
         } catch {
             throw SourceTracingError.assessmentFailed(assessmentCandidates)
         }
+    }
+
+    private func bestCoverage(of candidates: [SourceCandidate], against stem: String) -> Double {
+        let merged = SourceCandidateMerger.merge(candidates)
+        return merged
+            .map { SourceEvidenceScorer.score(candidate: $0, against: stem).coverage }
+            .max() ?? 0
     }
 
     /// 从摘要/站点名提取“来源：X / 转自 X”。

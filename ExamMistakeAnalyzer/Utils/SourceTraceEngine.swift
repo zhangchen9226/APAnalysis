@@ -35,12 +35,23 @@ enum SourceTraceEngine {
         return hasInstruction && hasBlank && optionsLookLikeWords
     }
 
-    static func queries(for stem: String) -> [String] {
-        var result = [SourceQueryBuilder.primaryQuery(stem: stem)]
-        if let secondary = SourceQueryBuilder.secondaryQuery(stem: stem) {
+    /// 生成确定性查询序列（与 `SourceTracingService` 预算一致，最多 3 条）。
+    static func queries(for stem: String, correctOption: String? = nil) -> [String] {
+        var result: [String] = [SourceQueryBuilder.primaryQuery(stem: stem, correctOption: correctOption)]
+        if let secondary = SourceQueryBuilder.secondaryQuery(stem: stem, correctOption: correctOption)
+            ?? SourceQueryBuilder.shortAnchorQuery(stem: stem, correctOption: correctOption) {
             result.append(secondary)
         }
-        return Array(result.prefix(3))
+        if let boost = SourceQueryBuilder.mediaBoostQuery(stem: stem, correctOption: correctOption) {
+            result.append(boost)
+        } else if let site = SourceQueryBuilder.mediaSiteQuery(stem: stem, correctOption: correctOption) {
+            result.append(site)
+        }
+        var seen = Set<String>()
+        return result
+            .filter { seen.insert($0).inserted }
+            .prefix(SourceTracingService.maxSearchQueries)
+            .map { $0 }
     }
 
     static func normalizedURL(_ raw: String) -> String? {
